@@ -299,3 +299,9 @@ Piano view, experimental (#86, on `feature/piano`):
       on its key ends where that one starts), a brighter leading edge on
       every note, whatever the key width, and the key goes dark between
       the hits (the gap's fall time, at least 35 ms: two frames)
+- [x] Fast notes (#97): notes from 58 ms (5 frames) instead of Basic
+      Pitch's 127.7 ms (11 frames; the shortest kept was 139 ms), which
+      dropped most notes of fast runs; 58 ms was Basic Pitch's command line
+      default and is still basic-pitch-ts's. A piano cover went from 3831 to
+      4816 notes. The notes cache is `bp2`, so tracks are transcribed again;
+      `min_velocity` 30 by default (was 35), hiding the quietest 3-6 %

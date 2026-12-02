@@ -7,8 +7,8 @@ package transcribe
 // threshold; then the "melodia trick" turns what energy is left into notes
 // without a clear onset.
 
-// NoteParams are the knobs of note creation; DefaultNoteParams are Basic
-// Pitch's defaults.
+// NoteParams are the knobs of note creation; DefaultNoteParams are
+// spotui's, BasicPitchNoteParams Basic Pitch's.
 type NoteParams struct {
 	OnsetThreshold float32 // an onset needs at least this
 	FrameThreshold float32 // a note lasts while its activation stays above this
@@ -19,10 +19,20 @@ type NoteParams struct {
 	MinKey, MaxKey int // key range kept, 0..Keys-1 (MaxKey 0: all)
 }
 
-// DefaultNoteParams: onset 0.5, frame 0.3, minimum length 127.7 ms (11
+// DefaultNoteParams: onset 0.5, frame 0.3, minimum length 58 ms (5
 // frames), energy tolerance 11 frames, inferred onsets and the melodia
-// trick on.
+// trick on. Basic Pitch's own default length is 127.7 ms (11 frames;
+// BasicPitchNoteParams), which drops the notes of fast passages: a note
+// must be longer than MinFrames, so the shortest kept was 139 ms. 58 ms
+// was its command line's default, and still is basic-pitch-ts's (#97).
 var DefaultNoteParams = NoteParams{
+	OnsetThreshold: 0.5, FrameThreshold: 0.3, MinFrames: 5, EnergyTol: 11,
+	InferOnsets: true, Melodia: true,
+}
+
+// BasicPitchNoteParams are Basic Pitch's predict() defaults, which the
+// goldens were made with.
+var BasicPitchNoteParams = NoteParams{
 	OnsetThreshold: 0.5, FrameThreshold: 0.3, MinFrames: 11, EnergyTol: 11,
 	InferOnsets: true, Melodia: true,
 }
