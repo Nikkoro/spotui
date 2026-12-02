@@ -283,7 +283,7 @@ func Default() Config {
 			Mode:          "auto",
 			ImagePixels:   64,
 		},
-		Piano: PianoConfig{FallMs: 2500, Range: "auto", MinVelocity: 35, Names: true},
+		Piano: PianoConfig{FallMs: 1250, Range: "auto", MinVelocity: 35, Names: true},
 		Visualizer: VisualizerConfig{
 			Enabled:  true,
 			DelayMs:  -1,

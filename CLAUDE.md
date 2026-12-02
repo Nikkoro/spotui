@@ -14,7 +14,9 @@ gofmt -l . && go vet ./...
 ```
 
 Local builds link the system FLAC and mpg123; release builds carry them
-statically (vcpkg in CI). Go 1.25+.
+statically (vcpkg in CI). Go 1.25+. Natively on Windows: MSYS2 UCRT64
+and `CGO_CFLAGS="-O2 -g -DFLAC__NO_DLL" CGO_LDFLAGS="-O2 -g -static
+-lshlwapi"` (docs/DEVELOPMENT.md, Building on Windows).
 
 Render screens without Spotify (sample track, invented lyrics):
 
@@ -121,8 +123,12 @@ PREVIEW_DIR=/tmp/frames go test -tags preview -run Preview ./internal/ui
   whole-track `Transcribe`, `Manager` fed by `player.AnalysisHook` with
   a notes cache); weights and goldens from `tools/basicpitch/export.py`,
   license in `third_party/basic-pitch/`. The view: `internal/viz/piano.go`
-  (drawing) and `internal/ui/piano.go` (visualizer style `piano`,
-  `[piano]` settings).
+  (drawing, in eighths of a cell: `PianoRenderer` keeps its buffers,
+  `splitCell` turns eight eighths into two colours, an empty part never
+  gets a background so the WT shader shows; the upper eighths are
+  Symbols for Legacy Computing) and `internal/ui/piano.go` (visualizer
+  style `piano`, `[piano]` settings, `pianoClock`: the view's own eased
+  playhead, never back while playing; 60 fps while `pianoVisible`).
 - `internal/termimg`: Sixel/kitty encoding and the writer that places
   images; image cells are skipped with cursor moves so text beside them
   never erases them.

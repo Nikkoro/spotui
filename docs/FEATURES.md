@@ -285,3 +285,12 @@ Piano view, experimental (#86, on `feature/piano`):
       crisp), the kick brightens it, the bass a haze from the bottom; not
       in auto; checked with glslang's HLSL front end, not yet timed with
       `tools/shadertime`
+- [x] Smooth falling (#92): bars in eighths of a cell (lower eighth blocks,
+      upper ones from Symbols for Legacy Computing where the cell below
+      stays transparent, so the WT shader shows around them); a clock of
+      the view's own that eases into the player's position and never steps
+      back while playing, jumping only on a seek, a skip or a pause; 60 fps
+      while on screen, the analysis kept at 30; the renderer keeps its
+      buffers and sends a colour only when it changes (32 µs a frame, from
+      85); fall time 1.25 s by default, down to 0.5 s; in the auto range the
+      keyboard holds still until the notes move more than three keys
