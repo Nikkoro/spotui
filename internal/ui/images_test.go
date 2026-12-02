@@ -19,6 +19,7 @@ func imageModel(t *testing.T) (Model, *os.File) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { f.Close() }) // before the dir goes: Windows keeps open files
 	cfg := config.Default()
 	m := New(nil, &cfg, nil).WithImages(termimg.NewWriter(f, termimg.Sixel), termimg.Caps{Protocol: termimg.Sixel, CellW: 10, CellH: 20})
 	m.width, m.height = 120, 40

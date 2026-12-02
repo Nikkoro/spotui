@@ -52,6 +52,7 @@ func TestWriterRedrawsOnlyWhenNeeded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { f.Close() }) // before the dir goes: Windows keeps open files
 	w := NewWriter(f, Sixel)
 	img := &Image{Key: "a", Pix: gradient(20, 20), Cols: 2, Rows: 1}
 
@@ -106,6 +107,7 @@ func TestWriterRedrawsOnlyWhenNeeded(t *testing.T) {
 
 func TestWriterTwoImages(t *testing.T) {
 	f, _ := os.CreateTemp(t.TempDir(), "out")
+	t.Cleanup(func() { f.Close() })
 	w := NewWriter(f, Sixel)
 	a := &Image{Key: "a", Pix: gradient(20, 20), Cols: 2, Rows: 1}
 	b := &Image{Key: "b", Pix: gradient(20, 20), Cols: 3, Rows: 1}
@@ -146,6 +148,7 @@ func TestSkipCells(t *testing.T) {
 
 func TestKittyTransmitsOnce(t *testing.T) {
 	f, _ := os.CreateTemp(t.TempDir(), "out")
+	t.Cleanup(func() { f.Close() })
 	w := NewWriter(f, Kitty)
 	img := &Image{Key: "a", Pix: gradient(8, 8), Cols: 2, Rows: 1}
 	w.Update(Marker, []*Image{img})
