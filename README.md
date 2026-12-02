@@ -207,7 +207,14 @@ cache_size_mb = 200       # on-disk cover cache
 enabled = true
 delay_ms = -1             # -1: match the audio buffer; or ms, raise if bars run ahead
 bar_width = 2
-style = "bars"            # bars | mirror | wave
+style = "bars"            # bars | mirror | wave | piano
+
+[piano]                   # experimental: the notes of the track, falling onto a keyboard
+enabled = false           # transcribe tracks (about 5 s of one CPU core per track, once; cached)
+fall_ms = 2500            # how long a note takes to fall onto the keyboard
+range = "auto"            # auto (follows the music) | full (all 88 keys, needs a wide window)
+min_velocity = 35         # hide notes the model is less sure of, in percent
+names = true              # note names on the bars when a key is two columns wide
 
 [lyrics]
 enabled = true
@@ -216,7 +223,7 @@ effects = "subtle"        # preset: off | subtle (flash on the beat) | party (sp
                           # shake on drops) | nightcore (party, plus letter waves, letter
                           # spread and flowing colours) | custom (the switches below)
 wt_shader = false         # feed the beat to the Windows Terminal shader (spotui shader)
-wt_shader_style = "plasma" # its effect: plasma | tunnel | warp | aurora | synthwave | chains | rain | auto
+wt_shader_style = "plasma" # its effect: plasma | tunnel | warp | aurora | synthwave | chains | rain | piano | auto
 wt_shader_motion = true   # its view zooms, turns and ripples with the music (MilkDrop-style)
 wt_shader_quality = "medium" # low | medium | high: how much chains draws (low for a laptop without a GPU card)
 
@@ -254,6 +261,21 @@ on_track_change = ""      # a shell command run on every new track, see below
 public_by_default = false # show playlists you make (N) on your profile
 undo_seconds = 10         # how long U puts back a track taken out (0: off)
 ```
+
+## Piano view (experimental)
+
+Turn on Settings → Visualizer → Piano view, then pick the piano style
+(`V`, or Settings → Visualizer → Style). The track's notes fall onto a
+keyboard under Now Playing and land when you hear them; the keys light up
+in the colour of what plays them.
+
+spotui writes the notes itself, from the audio: a second decoder runs
+through the track ahead of playback and Spotify's Basic Pitch model
+(open source, run inside spotui, nothing is sent anywhere) turns it into
+notes. That takes a few seconds per track, once: the notes are kept in the
+cache (`notes/`), so a track played again shows at once. It works best on
+piano and other clear melodies; on busy mixes it shows the strongest
+parts, and "Quiet notes hidden" keeps it readable.
 
 ## Control from other terminals
 
@@ -379,6 +401,11 @@ several effects, switched in Settings (`,` → Shader effect) with no reload:
   through a drop the lights show sharp, like through a lens. More rain in
   louder parts; the kick flares some of the lights, snares glint on the
   drops, and a drop in the track flashes like lightning
+- **piano**: made for the piano view (experimental, see below): no shape
+  of its own, it makes what is coloured on screen glow, the falling notes,
+  the lit keys and the sung line, while white text stays crisp; the kick
+  brightens the glow and the bass raises a haze of the cover's colour from
+  the bottom. Not used by auto
 - **auto**: moves between them by itself, like MilkDrop presets in
   Winamp, fading from one to the next at a drop, when a louder part comes
   in, on a new track or every 32 bars; calm parts lean to the aurora and

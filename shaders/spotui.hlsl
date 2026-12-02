@@ -12,7 +12,7 @@
 //   cell 3     R colour phase in the track's tempo, G drop (1 for half a
 //              second; debug style: the frame count), B energy (this part
 //              of the track against the last half minute)
-//   cell 4     R style (0 plasma, 1 tunnel, 2 warp, 3 aurora, 4 synthwave, 5 chains, 6 rain, 7 napoleon, 8 space, 9 debug)
+//   cell 4     R style (0 plasma, 1 tunnel, 2 warp, 3 aurora, 4 synthwave, 5 chains, 6 rain, 7 napoleon, 8 space, 9 piano, 10 debug)
 //              plus 128 to draw all of it in the accent's colour, G B travel (16 bits, 0…1):
 //              the distance the music has pushed the effect, on top of
 //              its own steady pace (debug style: spotui's clock)
@@ -1237,6 +1237,39 @@ float3 space(float2 tex, Music m)
 //      (green), energy (white)
 // and a square in the top right corner that flips on every frame spotui
 // sends: an even flicker means an even frame rate.
+// piano: made for the piano view (visualizer style "piano"). It draws
+// nothing of its own shape: it lets what is coloured on screen glow. Each
+// background pixel gathers light from coloured pixels around it (three
+// rings of taps), weighted by how saturated they are, so the falling notes,
+// the lit keys and the sung lyric glow, and white text, grey keys and the
+// background do not. The kick brightens the glow at once (ck), the bass
+// raises a haze of the cover's colour from the bottom (cb), a snare adds a
+// flicker. The data strip's row is left out.
+float3 piano(float2 tex, Music m)
+{
+    float2 px = 1.0 / Resolution;
+    float3 glow = 0.0;
+    [loop] for (int r = 1; r <= 3; r++)
+    {
+        float rad = 4.0 * r;
+        [loop] for (int i = 0; i < 8; i++)
+        {
+            float a = i * 0.7853982 + r * 0.37;
+            float2 uv = tex + float2(cos(a), sin(a)) * rad * px;
+            if (uv.y < m.rowH * 1.5)
+                continue;
+            float4 s = shaderTexture.SampleLevel(samplerState, uv, 0);
+            float hi = max(s.r, max(s.g, s.b));
+            float sat = hi - min(s.r, min(s.g, s.b));
+            glow += s.rgb * sat * sat * (1.6 / r);
+        }
+    }
+    glow *= (0.05 + 0.05 * m.ck + 0.02 * m.snare);
+    float haze = smoothstep(0.35, 1.0, tex.y) * (0.03 + 0.06 * m.cb + 0.03 * m.energy);
+    float3 fx = glow + m.accent * haze;
+    return fx / (1.0 + 1.5 * fx);
+}
+
 float3 debugView(float2 tex, Music m)
 {
     const float bar = 0.004;
@@ -1276,8 +1309,10 @@ float3 debugView(float2 tex, Music m)
 float3 effect(int style, float2 tex, Music m)
 {
     float3 c;
-    [branch] if (style == 9)
+    [branch] if (style == 10)
         c = debugView(tex, m);
+    else [branch] if (style == 9)
+        c = piano(tex, m);
     else [branch] if (style == 8)
         c = space(tex, m);
     else [branch] if (style == 7)

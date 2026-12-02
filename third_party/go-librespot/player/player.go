@@ -977,6 +977,10 @@ func (p *Player) NewStream(ctx context.Context, client *http.Client, spotId libr
 		log.Debugf("start position %dms is past the end (%dms), starting from the beginning", mediaPosition, media.Duration())
 	}
 
+	if hook := AnalysisHook; hook != nil { // spotui: notes transcribed ahead
+		hook(requestedId.Uri(), int64(media.Duration()), analysisOpener(log, decryptedStream, rawStream.Size(), audioFormat))
+	}
+
 	streamHandedOff = true
 	return &Stream{
 		PlaybackId:  playbackId,

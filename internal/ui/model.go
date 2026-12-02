@@ -21,6 +21,7 @@ import (
 	"github.com/Nikkoro/spotui/internal/platform"
 	"github.com/Nikkoro/spotui/internal/remote"
 	"github.com/Nikkoro/spotui/internal/termimg"
+	"github.com/Nikkoro/spotui/internal/transcribe"
 	"github.com/Nikkoro/spotui/internal/viz"
 	"github.com/Nikkoro/spotui/internal/webapi"
 )
@@ -183,6 +184,7 @@ type Model struct {
 
 	// visualizer
 	vizOn       bool
+	piano       *transcribe.Manager // notes for the piano view; nil: none
 	vizStyle    string
 	vizWave     []float32
 	vizWaveGain float64
@@ -998,6 +1000,9 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.vizStyle = "wave"
 		case "wave":
 			m.vizStyle = "bars"
+			if m.pianoOn() {
+				m.vizStyle = "piano"
+			}
 		default:
 			m.vizStyle = "mirror"
 		}

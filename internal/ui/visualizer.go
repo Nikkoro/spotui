@@ -91,6 +91,9 @@ func (m *Model) stepVisualizer(now time.Time) tea.Cmd {
 
 // viewVisualizer renders the spectrum width columns wide.
 func (m Model) viewVisualizer(width, height int) string {
+	if m.vizStyle == "piano" {
+		return m.viewPiano(width, height)
+	}
 	barW := max(m.cfg.Visualizer.BarWidth, 1)
 	bands := viz.BarLayout(width, barW)
 	levels, peaks := m.vizLevels, m.vizPeaks

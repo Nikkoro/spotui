@@ -1,0 +1,98 @@
+//go:build amd64
+
+#include "textflag.h"
+
+// func convPairAVX2(accA, accB *[32]float32, bufA, bufB *float32, offs *int32, wA, wB *float32, n int)
+//
+// accA[k] = sum over taps i < n of wA[i] * bufA[offs[i]+k], k < 32, and the
+// same for B. Eight independent accumulators keep both FMA units busy.
+TEXT ·convPairAVX2(SB), NOSPLIT, $0-64
+	MOVQ accA+0(FP), DI
+	MOVQ accB+8(FP), R9
+	MOVQ bufA+16(FP), SI
+	MOVQ bufB+24(FP), R10
+	MOVQ offs+32(FP), BX
+	MOVQ wA+40(FP), DX
+	MOVQ wB+48(FP), R11
+	MOVQ n+56(FP), CX
+	VXORPS Y0, Y0, Y0
+	VXORPS Y1, Y1, Y1
+	VXORPS Y2, Y2, Y2
+	VXORPS Y3, Y3, Y3
+	VXORPS Y4, Y4, Y4
+	VXORPS Y5, Y5, Y5
+	VXORPS Y6, Y6, Y6
+	VXORPS Y7, Y7, Y7
+	TESTQ CX, CX
+	JZ    done
+
+loop:
+	MOVLQSX (BX), AX
+	VBROADCASTSS (DX), Y8
+	VBROADCASTSS (R11), Y9
+	LEAQ (SI)(AX*4), R8
+	LEAQ (R10)(AX*4), R12
+	VFMADD231PS (R8), Y8, Y0
+	VFMADD231PS 32(R8), Y8, Y1
+	VFMADD231PS 64(R8), Y8, Y2
+	VFMADD231PS 96(R8), Y8, Y3
+	VFMADD231PS (R12), Y9, Y4
+	VFMADD231PS 32(R12), Y9, Y5
+	VFMADD231PS 64(R12), Y9, Y6
+	VFMADD231PS 96(R12), Y9, Y7
+	ADDQ $4, BX
+	ADDQ $4, DX
+	ADDQ $4, R11
+	DECQ CX
+	JNZ  loop
+
+done:
+	VMOVUPS Y0, (DI)
+	VMOVUPS Y1, 32(DI)
+	VMOVUPS Y2, 64(DI)
+	VMOVUPS Y3, 96(DI)
+	VMOVUPS Y4, (R9)
+	VMOVUPS Y5, 32(R9)
+	VMOVUPS Y6, 64(R9)
+	VMOVUPS Y7, 96(R9)
+	VZEROUPPER
+	RET
+
+// func dotAVX2(a, b *float32, n int) float32
+// n is a multiple of 32.
+TEXT ·dotAVX2(SB), NOSPLIT, $0-28
+	MOVQ a+0(FP), SI
+	MOVQ b+8(FP), DI
+	MOVQ n+16(FP), CX
+	VXORPS Y0, Y0, Y0
+	VXORPS Y1, Y1, Y1
+	VXORPS Y2, Y2, Y2
+	VXORPS Y3, Y3, Y3
+	SHRQ $5, CX
+	JZ   sum
+
+dloop:
+	VMOVUPS (SI), Y4
+	VMOVUPS 32(SI), Y5
+	VMOVUPS 64(SI), Y6
+	VMOVUPS 96(SI), Y7
+	VFMADD231PS (DI), Y4, Y0
+	VFMADD231PS 32(DI), Y5, Y1
+	VFMADD231PS 64(DI), Y6, Y2
+	VFMADD231PS 96(DI), Y7, Y3
+	ADDQ $128, SI
+	ADDQ $128, DI
+	DECQ CX
+	JNZ  dloop
+
+sum:
+	VADDPS Y1, Y0, Y0
+	VADDPS Y3, Y2, Y2
+	VADDPS Y2, Y0, Y0
+	VEXTRACTF128 $1, Y0, X1
+	VADDPS X1, X0, X0
+	VHADDPS X0, X0, X0
+	VHADDPS X0, X0, X0
+	MOVSS X0, ret+24(FP)
+	VZEROUPPER
+	RET

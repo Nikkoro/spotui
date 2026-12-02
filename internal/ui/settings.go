@@ -272,10 +272,49 @@ func (m Model) settings() []setting {
 				return v == "true", nil
 			}},
 		{group: "Visualizer", label: "Style", kind: setChoice, section: "visualizer", key: "style",
-			options: []string{"bars", "mirror", "wave"},
-			help:    "Bars, mirrored bars, or an oscilloscope.",
+			options: []string{"bars", "mirror", "wave", "piano"},
+			help:    "Bars, mirrored bars, an oscilloscope, or the piano view (turn it on below).",
 			value:   func(m Model) string { return m.vizStyle },
 			set:     func(m *Model, v string) (any, tea.Cmd) { m.vizStyle = v; m.vizWaveGain = 1; return v, nil }},
+		{group: "Visualizer", label: "Piano view", kind: setBool, section: "piano", key: "enabled",
+			help:  "Experimental. Transcribes each track's notes (about 5 s of one CPU core per track, once: they are cached) so the piano style can show them falling onto a keyboard.",
+			value: func(m Model) string { return boolStr(m.cfg.Piano.Enabled) },
+			set: func(m *Model, v string) (any, tea.Cmd) {
+				m.setPianoEnabled(v == "true")
+				return m.cfg.Piano.Enabled, nil
+			}},
+		{group: "Visualizer", label: "  Fall time", kind: setInt, section: "piano", key: "fall_ms",
+			min: 1000, max: 6000, step: 250, unit: " ms",
+			help:  "How long a note takes to fall onto the keyboard.",
+			hide:  func(m Model) bool { return !m.cfg.Piano.Enabled },
+			value: func(m Model) string { return itoa(m.cfg.Piano.FallMs) },
+			set: func(m *Model, v string) (any, tea.Cmd) {
+				m.cfg.Piano.FallMs = atoiOr(v, 2500)
+				return m.cfg.Piano.FallMs, nil
+			}},
+		{group: "Visualizer", label: "  Keys", kind: setChoice, section: "piano", key: "range",
+			options: []string{"auto", "full"},
+			help:    "auto follows where the music is; full shows all 88 keys (one column each, so it needs a wide window).",
+			hide:    func(m Model) bool { return !m.cfg.Piano.Enabled },
+			value:   func(m Model) string { return m.cfg.Piano.Range },
+			set:     func(m *Model, v string) (any, tea.Cmd) { m.cfg.Piano.Range = v; return v, nil }},
+		{group: "Visualizer", label: "  Quiet notes hidden", kind: setInt, section: "piano", key: "min_velocity",
+			min: 0, max: 80, step: 5, unit: " %",
+			help:  "Hides notes the model is less sure of. Higher: fewer, clearer notes on busy tracks.",
+			hide:  func(m Model) bool { return !m.cfg.Piano.Enabled },
+			value: func(m Model) string { return itoa(m.cfg.Piano.MinVelocity) },
+			set: func(m *Model, v string) (any, tea.Cmd) {
+				m.cfg.Piano.MinVelocity = atoiOr(v, 35)
+				return m.cfg.Piano.MinVelocity, nil
+			}},
+		{group: "Visualizer", label: "  Note names", kind: setBool, section: "piano", key: "names",
+			help:  "Writes C#, G# … on the bars when a key is two columns wide.",
+			hide:  func(m Model) bool { return !m.cfg.Piano.Enabled },
+			value: func(m Model) string { return boolStr(m.cfg.Piano.Names) },
+			set: func(m *Model, v string) (any, tea.Cmd) {
+				m.cfg.Piano.Names = v == "true"
+				return m.cfg.Piano.Names, nil
+			}},
 		{group: "Visualizer", label: "Delay", kind: setChoice, section: "visualizer", key: "delay_ms",
 			options: vizDelayOptions(),
 			help:    "auto matches the audio buffer; raise it if the bars run ahead of what you hear.",

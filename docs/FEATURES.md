@@ -263,3 +263,25 @@ Queue editing (#62):
 - [x] The player edits its own queue, as a set_queue from the Spotify app
       does, so phones and other devices show the change at once; the Web
       API can only append, so other clients cannot do this
+
+Piano view, experimental (#86, on `feature/piano`):
+
+- [x] Basic Pitch in pure Go (`internal/transcribe`): the network matches
+      onnxruntime within 5e-3, faster than it on one thread (AVX2/FMA
+      kernels, plain Go elsewhere); note creation identical to Basic
+      Pitch's; a decoded track transcribed in the background at ~40x real
+      time
+- [x] Player hook (vendored patch 14): every stream loaded opens a second
+      decoder over the same file; `transcribe.Manager` transcribes the
+      playing and prefetched tracks in the background, keeps four in memory
+      and caches the notes per track (`notes/` in the cache)
+- [x] The piano view, visualizer style `piano`: notes fall onto a keyboard
+      in the cover's colours, land when heard (the output's delay taken
+      off), keys light up while they sound, note names on two-column keys;
+      the keyboard follows where the music is (or shows all 88 keys); taller
+      than the other styles; `[piano]` settings
+- [x] WT shader style `piano` (9; debug moved to 10): coloured pixels glow
+      (three rings of taps weighted by saturation, so white text stays
+      crisp), the kick brightens it, the bass a haze from the bottom; not
+      in auto; checked with glslang's HLSL front end, not yet timed with
+      `tools/shadertime`
