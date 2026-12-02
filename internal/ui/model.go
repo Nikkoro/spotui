@@ -185,6 +185,8 @@ type Model struct {
 	// visualizer
 	vizOn       bool
 	piano       *transcribe.Manager // notes for the piano view; nil: none
+	pianoClock  pianoClock          // the piano view's playhead, eased
+	pianoDraw   *pianoDraw          // its buffers, shared by the model's copies
 	vizStyle    string
 	vizWave     []float32
 	vizWaveGain float64

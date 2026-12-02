@@ -284,12 +284,12 @@ func (m Model) settings() []setting {
 				return m.cfg.Piano.Enabled, nil
 			}},
 		{group: "Visualizer", label: "  Fall time", kind: setInt, section: "piano", key: "fall_ms",
-			min: 1000, max: 6000, step: 250, unit: " ms",
+			min: 500, max: 6000, step: 250, unit: " ms",
 			help:  "How long a note takes to fall onto the keyboard.",
 			hide:  func(m Model) bool { return !m.cfg.Piano.Enabled },
 			value: func(m Model) string { return itoa(m.cfg.Piano.FallMs) },
 			set: func(m *Model, v string) (any, tea.Cmd) {
-				m.cfg.Piano.FallMs = atoiOr(v, 2500)
+				m.cfg.Piano.FallMs = atoiOr(v, 1250)
 				return m.cfg.Piano.FallMs, nil
 			}},
 		{group: "Visualizer", label: "  Keys", kind: setChoice, section: "piano", key: "range",

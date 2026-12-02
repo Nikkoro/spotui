@@ -43,15 +43,21 @@ func (m *Model) stepVisualizer(now time.Time) tea.Cmd {
 	}
 	m.vizAt = now
 
-	// The shader is fed at twice the rate, so what it is sent changes in
-	// smaller steps; the analysis below keeps 30 frames a second, which
-	// the beat detector is tuned for.
+	// The shader is fed, and the piano view drawn, at twice the rate, so
+	// what moves does so in smaller steps; the analysis below keeps 30
+	// frames a second, which the beat detector is tuned for.
 	next := vizFrameInterval
-	if m.shaderActive() {
+	piano := m.pianoVisible()
+	if m.shaderActive() || piano {
 		next = shaderFrameInterval
-		m.frames.tick(now, m.eng)
-		m.fx.shader.step(dt)
-		m.fx.shader.logValues(dt, m.lyricsPos(), m.eng)
+		if m.shaderActive() {
+			m.frames.tick(now, m.eng)
+			m.fx.shader.step(dt)
+			m.fx.shader.logValues(dt, m.lyricsPos(), m.eng)
+		}
+		if piano {
+			m.pianoClock.step(m.pianoTarget(), m.currentURI(), m.positionMoves(), dt)
+		}
 		m.vizAcc += dt
 		if m.vizAcc < vizFrameInterval.Seconds()*0.9 {
 			return vizTick(next)

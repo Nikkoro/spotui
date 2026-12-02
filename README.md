@@ -211,7 +211,7 @@ style = "bars"            # bars | mirror | wave | piano
 
 [piano]                   # experimental: the notes of the track, falling onto a keyboard
 enabled = false           # transcribe tracks (about 5 s of one CPU core per track, once; cached)
-fall_ms = 2500            # how long a note takes to fall onto the keyboard
+fall_ms = 1250            # how long a note takes to fall onto the keyboard
 range = "auto"            # auto (follows the music) | full (all 88 keys, needs a wide window)
 min_velocity = 35         # hide notes the model is less sure of, in percent
 names = true              # note names on the bars when a key is two columns wide

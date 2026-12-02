@@ -58,3 +58,103 @@ func TestPianoKeys(t *testing.T) {
 		t.Errorf("wide: %d..%d", lo, hi)
 	}
 }
+
+// benchPiano is a busy frame: chords and a fast melody over three octaves,
+// about seventy notes on screen, at a common view size.
+func benchPiano() Piano {
+	ms := time.Millisecond
+	var notes []PianoNote
+	for i := range 40 {
+		t := time.Duration(i) * 150 * ms
+		notes = append(notes, PianoNote{Start: t, End: t + 140*ms, MIDI: 72 + (i*5)%12, Velocity: 0.8})
+		if i%4 == 0 {
+			for _, k := range []int{48, 55, 60, 64} {
+				notes = append(notes, PianoNote{Start: t, End: t + 580*ms, MIDI: k + i%3, Velocity: 0.6})
+			}
+		}
+	}
+	return Piano{
+		Notes: notes, Now: 2 * time.Second, Fall: 2500 * ms,
+		Lo: 36, Hi: 95, Width: 120, Height: 16,
+		Low: color.RGBA{120, 40, 200, 255}, High: color.RGBA{255, 60, 120, 255}, Names: true,
+	}
+}
+
+func BenchmarkRenderPiano(b *testing.B) {
+	p := benchPiano()
+	b.ReportAllocs()
+	for i := 0; b.Loop(); i++ {
+		p.Now = 2*time.Second + time.Duration(i%60)*16*time.Millisecond
+		_ = RenderPiano(p)
+	}
+}
+
+// pianoFrame renders one note falling on a narrow view.
+func pianoFrame(now time.Duration) string {
+	s := time.Second
+	return RenderPiano(Piano{
+		Notes: []PianoNote{{Start: 2 * s, End: 2*s + 400*time.Millisecond, MIDI: 60, Velocity: 0.8}},
+		Now:   now, Fall: 2 * s, Lo: 60, Hi: 71, Width: 12, Height: 10, // one column a key: no brighter edge
+		Low: color.RGBA{120, 40, 200, 255}, High: color.RGBA{255, 60, 120, 255},
+	})
+}
+
+func TestPianoEighths(t *testing.T) {
+	// 8 rows above the keyboard over 2 s: an eighth of a cell is 31.25 ms
+	prev := pianoFrame(time.Second)
+	moves := 0
+	for i := 1; i <= 32; i++ {
+		f := pianoFrame(time.Second + time.Duration(i)*31250*time.Microsecond)
+		if f != prev {
+			moves++
+		}
+		prev = f
+	}
+	if moves < 30 {
+		t.Errorf("the note moved %d times in 32 eighths of a cell", moves)
+	}
+	// a lone note never gives the cells around it a background
+	for i := range 64 {
+		f := pianoFrame(time.Second + time.Duration(i)*15*time.Millisecond)
+		above := strings.Split(f, "\n")[:8]
+		if s := strings.Join(above, "\n"); strings.Contains(s, "\x1b[48;") {
+			t.Fatalf("a background in the falling area at frame %d:\n%q", i, s)
+		}
+	}
+}
+
+func TestSplitCell(t *testing.T) {
+	a, b := color.RGBA{200, 0, 0, 255}, color.RGBA{0, 0, 200, 255}
+	var e color.RGBA
+	for _, tc := range []struct {
+		cell        [8]color.RGBA
+		top, bottom color.RGBA
+		split       int
+	}{
+		{[8]color.RGBA{a, a, a, a, a, a, a, a}, a, a, 8},
+		{[8]color.RGBA{e, e, e, a, a, a, a, a}, e, a, 3},
+		{[8]color.RGBA{a, a, a, a, a, e, e, e}, a, e, 5},
+		{[8]color.RGBA{b, b, a, a, a, a, a, a}, b, a, 2},
+		{[8]color.RGBA{a, a, a, e, a, a, a, a}, a, a, 8}, // a gap inside the cell rounds away
+	} {
+		top, bottom, split := splitCell(&tc.cell)
+		if split == 8 {
+			bottom = top
+		}
+		if top != tc.top || bottom != tc.bottom || split != tc.split {
+			t.Errorf("%v: %v over %v at %d", tc.cell, top, bottom, split)
+		}
+	}
+}
+
+// BenchmarkPianoRenderer is what the view does: one renderer, its buffers
+// kept from frame to frame.
+func BenchmarkPianoRenderer(b *testing.B) {
+	p := benchPiano()
+	var r PianoRenderer
+	b.ReportAllocs()
+	for i := 0; b.Loop(); i++ {
+		p.Now = 2*time.Second + time.Duration(i%60)*16*time.Millisecond
+		_ = r.Render(p)
+	}
+}
