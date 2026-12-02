@@ -263,3 +263,11 @@ Queue editing (#62):
 - [x] The player edits its own queue, as a set_queue from the Spotify app
       does, so phones and other devices show the change at once; the Web
       API can only append, so other clients cannot do this
+
+Piano view, experimental (#86, on `feature/piano`):
+
+- [x] Basic Pitch in pure Go (`internal/transcribe`): the network matches
+      onnxruntime within 5e-3, faster than it on one thread (AVX2/FMA
+      kernels, plain Go elsewhere); note creation identical to Basic
+      Pitch's; a decoded track transcribed in the background at ~40x real
+      time

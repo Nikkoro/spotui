@@ -143,3 +143,9 @@ v0.1.3 (MIT), go-librespot's PulseAudio client, with one fix (marked
 To update: copy the new release over the directory (minus `.github` and
 `demo`) and re-apply the fix.
 
+## basic-pitch (model only)
+
+`basic-pitch/`: LICENSE and NOTICE of Spotify's Basic Pitch (Apache-2.0),
+whose model weights `internal/transcribe/basicpitch.bin` holds, exported
+unchanged from `nmp.onnx` of basic-pitch 0.4.0 by `tools/basicpitch/export.py`.
+No code of it is vendored.

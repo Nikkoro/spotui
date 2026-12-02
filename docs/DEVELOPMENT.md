@@ -123,6 +123,29 @@ Tune against real tracks, from numbers rather than by eye:
   `SPOTUI_TEMPO_RECORDING=track.csv SPOTUI_TEMPO_EXPECT=148 go test -run OnRecording -v ./internal/viz`
   replays them through the tempo tracker as often as needed.
 
+## Note transcription (experimental, `feature/piano`)
+
+`internal/transcribe` runs Spotify's Basic Pitch model (Apache-2.0,
+`third_party/basic-pitch/`) in pure Go: two seconds of 22,050 Hz mono in,
+note / onset / pitch-contour activations for the 88 piano keys out (172
+frames), then Basic Pitch's own note creation. `Transcribe` runs a whole
+decoded track in the background, 142 frames kept per window (15 of context
+each side), notes found over the last 10 s each time and settled behind.
+
+- The weights (`basicpitch.bin`) and the goldens (`testdata/`) come from
+  `tools/basicpitch/export.py` (steps in its header): onnxruntime on four
+  synthetic signals, and Basic Pitch's note creation on its output.
+  `tools/basicpitch/reference.py` is the network in NumPy, op by op; the Go
+  code follows it. Regenerate both if the model changes.
+- `go test ./internal/transcribe` checks the network against onnxruntime
+  (within 5e-3), the notes against Basic Pitch's exactly, the plain-Go
+  kernels too, and a 25 s piece end to end.
+- Speed: `go test -run X -bench . ./internal/transcribe`. The convolutions
+  are AVX2/FMA assembly on amd64 (`kernel_amd64.s`, two output blocks of 32
+  at a time, eight accumulators), plain Go elsewhere. On the 2-core Xeon it
+  was written on: about 33 ms a window on one goroutine, 26 on two, against
+  onnxruntime's 35 / 33; a track transcribes at about 40x real time.
+
 ## Vendored dependencies
 
 `third_party/go-librespot` (the embedded Spotify Connect player) and

@@ -116,6 +116,10 @@ PREVIEW_DIR=/tmp/frames go test -tags preview -run Preview ./internal/ui
   when the state changed, plus a heartbeat; a file older than 35 s counts
   as stale) and the `[hooks]` runner. `cmd/spotui/remote.go` holds the
   subcommands.
+- `internal/transcribe` (experimental, `feature/piano`): Basic Pitch in
+  pure Go (network, AVX2 kernels with a Go fallback, note creation,
+  whole-track `Transcribe`); weights and goldens from
+  `tools/basicpitch/export.py`, license in `third_party/basic-pitch/`.
 - `internal/termimg`: Sixel/kitty encoding and the writer that places
   images; image cells are skipped with cursor moves so text beside them
   never erases them.
