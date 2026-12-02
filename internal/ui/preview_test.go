@@ -24,6 +24,7 @@ import (
 	"github.com/Nikkoro/spotui/internal/cover"
 	"github.com/Nikkoro/spotui/internal/engine"
 	"github.com/Nikkoro/spotui/internal/lyrics"
+	"github.com/Nikkoro/spotui/internal/transcribe"
 	"github.com/Nikkoro/spotui/internal/viz"
 	"github.com/Nikkoro/spotui/internal/webapi"
 )
@@ -107,6 +108,28 @@ func TestPreview(t *testing.T) {
 
 	m := sampleModel(t)
 	write(t, "1-now-playing", m)
+
+	// the piano view, with invented notes: a melody over slow chords
+	pm := m
+	pm.cfg = func() *config.Config { c := *m.cfg; c.Piano.Enabled = true; return &c }()
+	mgr := transcribe.NewManager("", transcribe.Options{}, nil)
+	var notes []transcribe.Note
+	sec := func(f float64) time.Duration { return time.Duration(f * float64(time.Second)) }
+	melody := []int{72, 74, 76, 79, 77, 76, 74, 72, 71, 72, 74, 76}
+	for i, k := range melody {
+		notes = append(notes, transcribe.Note{Start: sec(29 + 0.4*float64(i)), End: sec(29.35 + 0.4*float64(i)), MIDI: k, Velocity: 0.8})
+	}
+	for i, chord := range [][]int{{48, 55, 60, 64}, {53, 57, 60, 65}, {55, 59, 62, 67}} {
+		for _, k := range chord {
+			notes = append(notes, transcribe.Note{Start: sec(29 + 1.6*float64(i)), End: sec(30.5 + 1.6*float64(i)), MIDI: k, Velocity: 0.6})
+		}
+	}
+	mgr.Put("spotify:track:1", notes)
+	pm = pm.WithPiano(mgr)
+	pm.vizOn, pm.vizStyle = true, "piano"
+	pm.setPosition(int64(30.1*1000) + int64(pm.vizDelayMs()))
+	pm.paused = true // hold the frame
+	write(t, "1b-piano", pm)
 
 	m.page = pageLibrary
 	var items []listItem

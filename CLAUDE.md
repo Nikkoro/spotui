@@ -118,8 +118,11 @@ PREVIEW_DIR=/tmp/frames go test -tags preview -run Preview ./internal/ui
   subcommands.
 - `internal/transcribe` (experimental, `feature/piano`): Basic Pitch in
   pure Go (network, AVX2 kernels with a Go fallback, note creation,
-  whole-track `Transcribe`); weights and goldens from
-  `tools/basicpitch/export.py`, license in `third_party/basic-pitch/`.
+  whole-track `Transcribe`, `Manager` fed by `player.AnalysisHook` with
+  a notes cache); weights and goldens from `tools/basicpitch/export.py`,
+  license in `third_party/basic-pitch/`. The view: `internal/viz/piano.go`
+  (drawing) and `internal/ui/piano.go` (visualizer style `piano`,
+  `[piano]` settings).
 - `internal/termimg`: Sixel/kitty encoding and the writer that places
   images; image cells are skipped with cursor moves so text beside them
   never erases them.

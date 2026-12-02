@@ -74,6 +74,14 @@ Local changes:
    and 5xx, an empty answer, or left out) is remembered for 30 min and reported with
    `unavailable: true`, counted as cached, so clients stop waiting for it
    (`track_meta_cache.go`, one field in `api_gen.go`).
+14. A second decoder for analysis (`player/analysis_spotui.go` (new), one
+   call in `player.go` `NewStream`): `player.AnalysisHook`, when set, is
+   told about every stream loaded (playing or prefetched) with a function
+   that opens another decoder (Vorbis, FLAC or MP3) over the same
+   downloaded, decrypted file. spotui's piano view decodes it ahead of
+   playback to transcribe the notes; it only reads chunks playback fetches
+   anyway and never moves the playback.
+
 13. Queue editing (`daemon/queue_spotui.go` (new), one case in
    `player.go`): a `queue_edit` API request takes an entry out of the
    user's queue (by uid, or uri), moves it, puts a track in at an index

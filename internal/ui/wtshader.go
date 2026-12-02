@@ -70,7 +70,7 @@ var shaderSig = [3]int{13, 37, 241}
 // shaderStyles are the effects in shaders/spotui.hlsl, by index. The last
 // ones are left out of the Settings page: easter eggs' scenes
 // (eastereggs.go) and "debug", for checking how evenly frames arrive.
-var shaderStyles = []string{"plasma", "tunnel", "warp", "aurora", "synthwave", "chains", "rain", "napoleon", "space", "debug"}
+var shaderStyles = []string{"plasma", "tunnel", "warp", "aurora", "synthwave", "chains", "rain", "napoleon", "space", "piano", "debug"}
 
 const shaderDebug = "debug"
 

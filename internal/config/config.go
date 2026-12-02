@@ -59,6 +59,9 @@ type Config struct {
 
 	// Visualizer controls the spectrum analyzer.
 	Visualizer VisualizerConfig `toml:"visualizer"`
+	// Piano is the piano view (experimental): notes transcribed from the
+	// track, falling onto a keyboard.
+	Piano PianoConfig `toml:"piano"`
 
 	// SeekStepSeconds is how far ← / → seek.
 	SeekStepSeconds int `toml:"seek_step_seconds"`
@@ -139,6 +142,22 @@ type VisualizerConfig struct {
 	BarWidth int `toml:"bar_width"`
 	// Style is "bars", "mirror" or "wave".
 	Style string `toml:"style"`
+}
+
+// PianoConfig controls the piano view, a visualizer style.
+type PianoConfig struct {
+	// Enabled transcribes the notes of each track (about 5 s of one CPU
+	// core per track, once: the notes are cached) and adds "piano" to the
+	// visualizer styles.
+	Enabled bool `toml:"enabled"`
+	// FallMs is how long a note takes to fall onto the keyboard.
+	FallMs int `toml:"fall_ms"`
+	// Range is the keyboard shown: "auto" (follows the music) or "full".
+	Range string `toml:"range"`
+	// MinVelocity hides notes quieter than this, in percent (0-100).
+	MinVelocity int `toml:"min_velocity"`
+	// Names writes the note's name on its bar when there is room.
+	Names bool `toml:"names"`
 }
 
 // LyricsConfig controls synced lyrics from LRCLIB.
@@ -264,6 +283,7 @@ func Default() Config {
 			Mode:          "auto",
 			ImagePixels:   64,
 		},
+		Piano: PianoConfig{FallMs: 2500, Range: "auto", MinVelocity: 35, Names: true},
 		Visualizer: VisualizerConfig{
 			Enabled:  true,
 			DelayMs:  -1,
