@@ -189,10 +189,15 @@ Windows binaries, attaches them with a `SHA256SUMS` file, and `spotui update`
 picks them up.
 
 CI installs its system packages with `.github/scripts/apt-install.sh`, not
-apt-get directly: apt on the hosted runners sometimes stalls (a mirror that
-stops answering, man-db's trigger), so each try has a hard time limit and a
-stalled one is killed and retried, and the step itself gives up after 15
-minutes instead of the job's 45.
+apt-get directly: apt on the hosted runners sometimes stalls or crawls (a
+mirror that stops answering or sends 50 KB/s, man-db's trigger). The .deb
+files are cached (`~/apt-cache`), so once a run has them the next installs
+without downloading; each try has a hard time limit, a stalled one is
+killed and retried, and the step gives up after 15 minutes.
+
+What runs when (`build.yml`): pushes to main and every PR, but not for
+changes to Markdown or `docs/` only. A new push to a PR cancels the run
+still going for the old one. Linux and Windows build side by side.
 
 ## Being polite to APIs
 
