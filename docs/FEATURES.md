@@ -291,6 +291,11 @@ Piano view, experimental (#86, on `feature/piano`):
       the view's own that eases into the player's position and never steps
       back while playing, jumping only on a seek, a skip or a pause; 60 fps
       while on screen, the analysis kept at 30; the renderer keeps its
-      buffers and sends a colour only when it changes (32 µs a frame, from
+      buffers and sends a colour only when it changes (about 33 µs a frame, from
       85); fall time 1.25 s by default, down to 0.5 s; in the auto range the
       keyboard holds still until the notes move more than three keys
+- [x] Repeated notes (#93): a gap of a quarter cell before every note that
+      repeats its key (the same at any zoom; a note that overlaps the next
+      on its key ends where that one starts), a brighter leading edge on
+      every note, whatever the key width, and the key goes dark between
+      the hits (the gap's fall time, at least 35 ms: two frames)

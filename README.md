@@ -285,6 +285,10 @@ Symbols for Legacy Computing; Cascadia Mono and Cascadia Code, Windows
 Terminal's fonts, have them (see [Troubleshooting](#troubleshooting) if
 they show as boxes).
 
+Every note starts with a brighter edge, and a key played again right away
+leaves a small gap before the next note, so a repeated note falls as
+separate bars; its key goes dark for a moment between the hits.
+
 ## Control from other terminals
 
 While spotui runs, other terminals, hotkeys and scripts can steer it:

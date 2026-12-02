@@ -119,6 +119,9 @@ func TestPreview(t *testing.T) {
 	for i, k := range melody {
 		notes = append(notes, transcribe.Note{Start: sec(29 + 0.4*float64(i)), End: sec(29.35 + 0.4*float64(i)), MIDI: k, Velocity: 0.8})
 	}
+	for i := range 4 { // a repeated note, back to back: a gap between hits
+		notes = append(notes, transcribe.Note{Start: sec(30.3 + 0.25*float64(i)), End: sec(30.55 + 0.25*float64(i)), MIDI: 81, Velocity: 0.9})
+	}
 	for i, chord := range [][]int{{48, 55, 60, 64}, {53, 57, 60, 65}, {55, 59, 62, 67}} {
 		for _, k := range chord {
 			notes = append(notes, transcribe.Note{Start: sec(29 + 1.6*float64(i)), End: sec(30.5 + 1.6*float64(i)), MIDI: k, Velocity: 0.6})

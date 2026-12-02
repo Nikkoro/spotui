@@ -125,8 +125,9 @@ PREVIEW_DIR=/tmp/frames go test -tags preview -run Preview ./internal/ui
   license in `third_party/basic-pitch/`. The view: `internal/viz/piano.go`
   (drawing, in eighths of a cell: `PianoRenderer` keeps its buffers,
   `splitCell` turns eight eighths into two colours, an empty part never
-  gets a background so the WT shader shows; the upper eighths are
-  Symbols for Legacy Computing) and `internal/ui/piano.go` (visualizer
+  gets a background so the WT shader shows; `pianoGap` eighths before a
+  note that repeats its key, which goes dark between hits; the upper
+  eighths are Symbols for Legacy Computing) and `internal/ui/piano.go` (visualizer
   style `piano`, `[piano]` settings, `pianoClock`: the view's own eased
   playhead, never back while playing; 60 fps while `pianoVisible`).
 - `internal/termimg`: Sixel/kitty encoding and the writer that places
