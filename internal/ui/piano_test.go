@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/devgianlu/go-librespot/daemon"
 
 	"github.com/Nikkoro/spotui/internal/transcribe"
@@ -106,5 +107,26 @@ func TestPianoSteadyCentre(t *testing.T) {
 	}
 	if c := d.steadyCentre("b", 66, true); c != 66 {
 		t.Errorf("a new track kept %d", c)
+	}
+}
+
+// V goes round every style, bars included, with the piano on or off.
+func TestVizStyleCycle(t *testing.T) {
+	m := remoteModel(t)
+	m = m.WithPiano(transcribe.NewManager("", transcribe.Options{}, nil))
+	for _, on := range []bool{true, false} {
+		m.setPianoEnabled(on)
+		m.vizStyle = "bars"
+		want := []string{"mirror", "wave", "bars"}
+		if on {
+			want = []string{"mirror", "wave", "piano", "bars"}
+		}
+		for _, w := range want {
+			next, _ := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'V'}})
+			m = next.(Model)
+			if m.vizStyle != w {
+				t.Fatalf("piano %v: V gave %q, want %q", on, m.vizStyle, w)
+			}
+		}
 	}
 }

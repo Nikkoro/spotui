@@ -1005,6 +1005,8 @@ func (m Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			if m.pianoOn() {
 				m.vizStyle = "piano"
 			}
+		case "piano":
+			m.vizStyle = "bars"
 		default:
 			m.vizStyle = "mirror"
 		}
