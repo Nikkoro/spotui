@@ -18,7 +18,8 @@ jobs:
           go-version-file: go.mod
 
       - name: Install audio libraries
-        run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update && sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y libasound2-dev libvorbis-dev libogg-dev libflac-dev libmpg123-dev ninja-build
+        run: .github/scripts/apt-install.sh libasound2-dev libvorbis-dev libogg-dev libflac-dev libmpg123-dev ninja-build
+        timeout-minutes: 15
 
       - uses: actions/cache@v4
         with:
@@ -83,7 +84,8 @@ jobs:
           go-version-file: go.mod
 
       - name: Install MinGW cross compiler
-        run: sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update && sudo apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=30 install -y gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 pkg-config curl zip unzip tar
+        run: .github/scripts/apt-install.sh gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 pkg-config curl zip unzip tar
+        timeout-minutes: 15
 
       - name: Cache vcpkg
         uses: actions/cache@v4
