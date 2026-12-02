@@ -3,8 +3,15 @@ name: build
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
   pull_request:
+    paths-ignore: ["**.md", "docs/**", "LICENSE"]
   workflow_dispatch:
+
+# A new push to a PR stops the run still going for the old one.
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   linux:
@@ -17,6 +24,10 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - uses: actions/cache@v4
+        with:
+          path: ~/apt-cache
+          key: apt-linux-${{ hashFiles('.github/scripts/apt-install.sh') }}-bc53ee9e
       - name: Install audio libraries
         run: .github/scripts/apt-install.sh libasound2-dev libvorbis-dev libogg-dev libflac-dev libmpg123-dev ninja-build
         timeout-minutes: 15
@@ -72,6 +83,9 @@ jobs:
           retention-days: 14
 
   windows:
+    # Not for PRs into feature branches (stacked work): the Linux job tests
+    # the code, and the Windows build runs again when the feature goes to main.
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
     # Cross-compiled from Linux against static MinGW builds of the decoders,
     # so the result is a single .exe with no DLLs to ship.
     runs-on: ubuntu-24.04
@@ -83,6 +97,10 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - uses: actions/cache@v4
+        with:
+          path: ~/apt-cache
+          key: apt-mingw-${{ hashFiles('.github/scripts/apt-install.sh') }}-e6a87b76
       - name: Install MinGW cross compiler
         run: .github/scripts/apt-install.sh gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64 pkg-config curl zip unzip tar
         timeout-minutes: 15
