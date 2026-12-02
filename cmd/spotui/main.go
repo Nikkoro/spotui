@@ -18,7 +18,9 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	librespot "github.com/devgianlu/go-librespot"
 	"github.com/devgianlu/go-librespot/output"
+	"github.com/devgianlu/go-librespot/player"
 	"github.com/sirupsen/logrus"
 
 	"github.com/Nikkoro/spotui/internal/config"
@@ -26,6 +28,7 @@ import (
 	"github.com/Nikkoro/spotui/internal/mediakeys"
 	"github.com/Nikkoro/spotui/internal/remote"
 	"github.com/Nikkoro/spotui/internal/termimg"
+	"github.com/Nikkoro/spotui/internal/transcribe"
 	"github.com/Nikkoro/spotui/internal/ui"
 	"github.com/Nikkoro/spotui/internal/update"
 	"github.com/Nikkoro/spotui/internal/viz"
@@ -147,6 +150,14 @@ func run() error {
 	tap := viz.NewTap()
 	output.ReaderHook = tap.Wrap
 
+	// The piano view's notes: every stream the player loads can be decoded a
+	// second time, ahead of playback, and transcribed (when it is on).
+	piano := transcribe.NewManager(filepath.Join(cfg.CacheDir, "notes"), transcribe.Options{Workers: 1}, logger.Debugf)
+	piano.SetEnabled(cfg.Piano.Enabled)
+	player.AnalysisHook = func(uri string, _ int64, open func() (librespot.AudioSource, error)) {
+		piano.Loaded(uri, func() (transcribe.Source, error) { return open() })
+	}
+
 	// Config mistakes are logged and shown once in the interface.
 	warnings := append([]string(nil), cfg.Warnings...)
 	for _, w := range cfg.Warnings {
@@ -227,7 +238,7 @@ func run() error {
 	// with the interface coming back where it was.
 	for attempt := 0; ; attempt++ {
 		started := time.Now()
-		restart, err := runSession(cfg, logger, tap, &current, &prog, publisher, attempt, warnings, imgOut, caps)
+		restart, err := runSession(cfg, logger, tap, &current, &prog, publisher, piano, attempt, warnings, imgOut, caps)
 		warnings = nil // shown once
 		if err != nil || !restart {
 			return err
@@ -242,7 +253,7 @@ func run() error {
 // runSession runs one player and interface until the user quits (false) or
 // the interface asks for a restart (true).
 func runSession(cfg *config.Config, logger *logrus.Logger, tap *viz.Tap, current *atomic.Pointer[engine.Engine],
-	prog *atomic.Pointer[tea.Program], publisher *remote.Publisher, attempt int, warnings []string, imgOut *termimg.Writer, caps termimg.Caps) (bool, error) {
+	prog *atomic.Pointer[tea.Program], publisher *remote.Publisher, piano *transcribe.Manager, attempt int, warnings []string, imgOut *termimg.Writer, caps termimg.Caps) (bool, error) {
 	eng, err := engine.New(cfg, engine.NewLogger(logger))
 	if err != nil {
 		return false, err
@@ -265,7 +276,7 @@ func runSession(cfg *config.Config, logger *logrus.Logger, tap *viz.Tap, current
 		// after each frame that needs it.
 		opts = append(opts, tea.WithOutput(imgOut))
 	}
-	model := ui.New(eng, cfg, tap).WithRestartAttempt(attempt).WithWarnings(warnings).WithImages(imgOut, caps).WithRemote(publisher)
+	model := ui.New(eng, cfg, tap).WithRestartAttempt(attempt).WithWarnings(warnings).WithImages(imgOut, caps).WithRemote(publisher).WithPiano(piano)
 	p := tea.NewProgram(model, opts...)
 	prog.Store(p)
 	final, uiErr := p.Run()

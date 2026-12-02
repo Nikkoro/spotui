@@ -43,6 +43,8 @@ type Transcription struct {
 	known time.Duration
 	done  bool
 	err   error
+	// complete: the whole track was transcribed (not stopped, no error)
+	complete bool
 
 	cancel context.CancelFunc
 	finish chan struct{}
@@ -72,6 +74,7 @@ func Transcribe(ctx context.Context, src Source, opt Options) *Transcription {
 		err := t.run(ctx, src, opt)
 		t.mu.Lock()
 		t.done = true
+		t.complete = err == nil
 		if err != nil && !errors.Is(err, context.Canceled) {
 			t.err = err
 		}

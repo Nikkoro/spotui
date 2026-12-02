@@ -207,7 +207,14 @@ cache_size_mb = 200       # on-disk cover cache
 enabled = true
 delay_ms = -1             # -1: match the audio buffer; or ms, raise if bars run ahead
 bar_width = 2
-style = "bars"            # bars | mirror | wave
+style = "bars"            # bars | mirror | wave | piano
+
+[piano]                   # experimental: the notes of the track, falling onto a keyboard
+enabled = false           # transcribe tracks (about 5 s of one CPU core per track, once; cached)
+fall_ms = 2500            # how long a note takes to fall onto the keyboard
+range = "auto"            # auto (follows the music) | full (all 88 keys, needs a wide window)
+min_velocity = 35         # hide notes the model is less sure of, in percent
+names = true              # note names on the bars when a key is two columns wide
 
 [lyrics]
 enabled = true
@@ -254,6 +261,21 @@ on_track_change = ""      # a shell command run on every new track, see below
 public_by_default = false # show playlists you make (N) on your profile
 undo_seconds = 10         # how long U puts back a track taken out (0: off)
 ```
+
+## Piano view (experimental)
+
+Turn on Settings → Visualizer → Piano view, then pick the piano style
+(`V`, or Settings → Visualizer → Style). The track's notes fall onto a
+keyboard under Now Playing and land when you hear them; the keys light up
+in the colour of what plays them.
+
+spotui writes the notes itself, from the audio: a second decoder runs
+through the track ahead of playback and Spotify's Basic Pitch model
+(open source, run inside spotui, nothing is sent anywhere) turns it into
+notes. That takes a few seconds per track, once: the notes are kept in the
+cache (`notes/`), so a track played again shows at once. It works best on
+piano and other clear melodies; on busy mixes it shows the strongest
+parts, and "Quiet notes hidden" keeps it readable.
 
 ## Control from other terminals
 

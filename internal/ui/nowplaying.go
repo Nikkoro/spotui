@@ -120,6 +120,9 @@ func (m Model) npVizHeight(h int) int {
 	if !m.vizVisible() {
 		return 0
 	}
+	if m.vizStyle == "piano" {
+		return clamp(h*2/5, 6, 16) // the notes need room to fall
+	}
 	return clamp(h/5, 3, 8)
 }
 

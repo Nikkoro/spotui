@@ -399,6 +399,9 @@ func (m Model) viewNowPlaying(w int) string {
 	vizH := 0
 	if m.vizVisible() && availH >= 14 {
 		vizH = clamp(availH/4, 4, 8)
+		if m.vizStyle == "piano" {
+			vizH = clamp(availH*2/5, 6, 14)
+		}
 		availH -= vizH + 1
 	}
 
