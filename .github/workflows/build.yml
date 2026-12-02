@@ -83,9 +83,6 @@ jobs:
           retention-days: 14
 
   windows:
-    # Not for PRs into feature branches (stacked work): the Linux job tests
-    # the code, and the Windows build runs again when the feature goes to main.
-    if: github.event_name != 'pull_request' || github.base_ref == 'main'
     # Cross-compiled from Linux against static MinGW builds of the decoders,
     # so the result is a single .exe with no DLLs to ship.
     runs-on: ubuntu-24.04

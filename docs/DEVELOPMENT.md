@@ -166,9 +166,7 @@ killed and retried, and the step gives up after 15 minutes.
 
 What runs when (`build.yml`): pushes to main and every PR, but not for
 changes to Markdown or `docs/` only. A new push to a PR cancels the run
-still going for the old one. The Windows build runs only for main and PRs
-into main; stacked PRs into a feature branch get the Linux job (format,
-vet, tests, build), and Windows runs when the feature goes to main.
+still going for the old one. Linux and Windows build side by side.
 
 ## Being polite to APIs
 
