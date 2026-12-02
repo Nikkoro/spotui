@@ -1,0 +1,2 @@
+# Go wants LF; keep it on Windows checkouts too (gofmt flags CRLF).
+* text=auto eol=lf
