@@ -277,6 +277,14 @@ cache (`notes/`), so a track played again shows at once. It works best on
 piano and other clear melodies; on busy mixes it shows the strongest
 parts, and "Quiet notes hidden" keeps it readable.
 
+The notes move an eighth of a row at a time, redrawn 60 times a second
+while the view is on screen. Fall time sets how fast they come down
+(1.25 s from the top to the keys; lower it for fast tracks, raise it to
+read ahead). The edges of the bars use block characters from Unicode's
+Symbols for Legacy Computing; Cascadia Mono and Cascadia Code, Windows
+Terminal's fonts, have them (see [Troubleshooting](#troubleshooting) if
+they show as boxes).
+
 ## Control from other terminals
 
 While spotui runs, other terminals, hotkeys and scripts can steer it:
@@ -463,6 +471,10 @@ reload it.
   PowerShell. spotui uses a 200 ms audio buffer; set `PULSE_LATENCY_MSEC`
   to change it.
 - **Visualizer ahead of the music**: raise its delay in Settings.
+- **Boxes or question marks at the ends of the piano view's notes**: the
+  terminal's font lacks the upper eighth blocks (U+1FB82 to U+1FB86, in
+  Symbols for Legacy Computing). Use a font that has them, such as
+  Cascadia Mono or Cascadia Code.
 - **A dark rim around letters over the shader**: fixed in the shader that
   `spotui shader` writes; write it out again after updating and reopen the
   tab.

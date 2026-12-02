@@ -15,6 +15,48 @@ Linux and Windows carry static vcpkg builds of the decoders instead, so the
 Linux one needs only ALSA; see `.github/workflows/build.yml`. Every push to
 `main` leaves binaries as build artifacts.
 
+### Building on Windows
+
+Natively, with audio through WASAPI: Go from go.dev (or
+`winget install GoLang.Go`) and MSYS2 (`winget install MSYS2.MSYS2`) for
+gcc and the decoders. Update MSYS2 (run it twice: the first run updates
+pacman itself and stops), then install the UCRT64 packages:
+
+```sh
+C:/msys64/usr/bin/bash.exe -lc "pacman -Syu --noconfirm"
+C:/msys64/usr/bin/bash.exe -lc "pacman -S --needed --noconfirm mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-flac mingw-w64-ucrt-x86_64-mpg123 mingw-w64-ucrt-x86_64-libvorbis mingw-w64-ucrt-x86_64-libogg"
+```
+
+Put `C:\msys64\ucrt64\bin` first on `PATH` (in Git Bash:
+`export PATH="/c/msys64/ucrt64/bin:$PATH"` in `~/.bashrc`), then build
+linking the decoders statically, as the release does:
+
+```sh
+export CGO_ENABLED=1 CGO_CFLAGS="-O2 -g -DFLAC__NO_DLL" CGO_LDFLAGS="-O2 -g -static -lshlwapi"
+go build ./cmd/spotui
+go test -race ./...
+```
+
+Why the flags: MSYS2's `libogg` DLL does not export `ogg_stream_iovecin`,
+which the vorbis binding links, so `-static` takes it from `libogg.a`;
+FLAC's headers expect the DLL unless `FLAC__NO_DLL` is set; static
+mpg123 needs `shlwapi`. The result is one `.exe` that needs only
+Windows' own DLLs. The repository's `.gitattributes` keeps files LF
+whatever `core.autocrlf` says; gofmt flags CRLF.
+
+A Windows Terminal profile that builds and runs the checked-out branch
+(the shader straight from `shaders/`):
+
+```json
+{
+    "name": "spotui (dev)",
+    "commandline": "\"C:\\Program Files\\Git\\bin\\bash.exe\" -lc \"cd ~/Projects/spotui && CGO_ENABLED=1 CGO_CFLAGS='-O2 -g -DFLAC__NO_DLL' CGO_LDFLAGS='-O2 -g -static -lshlwapi' go run ./cmd/spotui --debug; read -rp 'Enter closes the tab'\"",
+    "experimental.pixelShaderPath": "C:\\Users\\you\\Projects\\spotui\\shaders\\spotui.hlsl",
+    "padding": "0",
+    "scrollbarState": "hidden"
+}
+```
+
 ## Tests and previews
 
 ```sh
@@ -172,6 +214,24 @@ which transcribes it when `[piano] enabled` and caches the notes as
 creation changes). `internal/viz/piano.go` draws a frame from the notes
 and the playhead; `internal/ui/piano.go` picks the keys and colours. The
 preview renders it as `1b-piano` with invented notes.
+
+The bars are drawn in eighths of a cell: each cell is split into two
+colours at most (`splitCell` picks the split that keeps the most eighths
+right, an empty eighth counting double so edges stay put), and a part
+that is empty is never given a background, so the WT shader shows
+through. The view's playhead is `pianoClock` (`internal/ui/piano.go`),
+stepped on every frame: the player's position snaps a few tens of ms at
+each event, which showed as jerks. The view is drawn at 60 fps while on
+screen (`pianoVisible`), the analysis staying at 30 as for the shader.
+Measure the renderer with
+
+```sh
+go test -run X -bench Piano ./internal/viz
+```
+
+`BenchmarkPianoRenderer` is what the view does (buffers kept);
+`BenchmarkRenderPiano` starts each frame from nothing. On a Ryzen 7800X3D:
+about 32 µs a frame, 1 allocation (85 µs and 144 before #92).
 
 ## Vendored dependencies
 
