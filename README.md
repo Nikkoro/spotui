@@ -223,7 +223,7 @@ effects = "subtle"        # preset: off | subtle (flash on the beat) | party (sp
                           # shake on drops) | nightcore (party, plus letter waves, letter
                           # spread and flowing colours) | custom (the switches below)
 wt_shader = false         # feed the beat to the Windows Terminal shader (spotui shader)
-wt_shader_style = "plasma" # its effect: plasma | tunnel | warp | aurora | synthwave | chains | rain | auto
+wt_shader_style = "plasma" # its effect: plasma | tunnel | warp | aurora | synthwave | chains | rain | piano | auto
 wt_shader_motion = true   # its view zooms, turns and ripples with the music (MilkDrop-style)
 wt_shader_quality = "medium" # low | medium | high: how much chains draws (low for a laptop without a GPU card)
 
@@ -401,6 +401,11 @@ several effects, switched in Settings (`,` → Shader effect) with no reload:
   through a drop the lights show sharp, like through a lens. More rain in
   louder parts; the kick flares some of the lights, snares glint on the
   drops, and a drop in the track flashes like lightning
+- **piano**: made for the piano view (experimental, see below): no shape
+  of its own, it makes what is coloured on screen glow, the falling notes,
+  the lit keys and the sung line, while white text stays crisp; the kick
+  brightens the glow and the bass raises a haze of the cover's colour from
+  the bottom. Not used by auto
 - **auto**: moves between them by itself, like MilkDrop presets in
   Winamp, fading from one to the next at a drop, when a louder part comes
   in, on a new track or every 32 bars; calm parts lean to the aurora and

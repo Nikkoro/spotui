@@ -280,3 +280,8 @@ Piano view, experimental (#86, on `feature/piano`):
       off), keys light up while they sound, note names on two-column keys;
       the keyboard follows where the music is (or shows all 88 keys); taller
       than the other styles; `[piano]` settings
+- [x] WT shader style `piano` (9; debug moved to 10): coloured pixels glow
+      (three rings of taps weighted by saturation, so white text stays
+      crisp), the kick brightens it, the bass a haze from the bottom; not
+      in auto; checked with glslang's HLSL front end, not yet timed with
+      `tools/shadertime`
