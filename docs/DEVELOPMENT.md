@@ -123,6 +123,25 @@ Tune against real tracks, from numbers rather than by eye:
   `SPOTUI_TEMPO_RECORDING=track.csv SPOTUI_TEMPO_EXPECT=148 go test -run OnRecording -v ./internal/viz`
   replays them through the tempo tracker as often as needed.
 
+## Looking into Spotify's lyrics responses
+
+Spotify's apps offer translations of the lyrics per track; spotui reads
+only the lines so far. To see what a `color-lyrics` response holds:
+
+```sh
+SPOTUI_LYRICS_DUMP=/tmp/lyrics SPOTUI_LYRICS_LANG=pl spotui --debug
+grep "color-lyrics" spotui.log
+```
+
+- With `--debug`, every response Spotify sends gets a log line on its
+  shape: the keys, the language, and each of `alternatives` with its
+  language and number of lines (never the text).
+- `SPOTUI_LYRICS_DUMP` writes each response whole to `<folder>/<track id>.json`.
+- `SPOTUI_LYRICS_LANG` sends `Accept-Language`; `SPOTUI_LYRICS_QUERY`
+  adds query parameters (`a=1&b=2`) to try what the apps might send.
+- Lyrics are cached on disk, so Spotify is only asked for tracks not seen
+  before: play a new track, or `spotui clear-cache` first.
+
 ## Note transcription (experimental, `feature/piano`)
 
 `internal/transcribe` runs Spotify's Basic Pitch model (Apache-2.0,
@@ -160,6 +179,12 @@ Publishing a release on GitHub (which creates its `v*` tag), or pushing a
 `v*` tag, runs `.github/workflows/release.yml`: it builds the Linux and
 Windows binaries, attaches them with a `SHA256SUMS` file, and `spotui update`
 picks them up.
+
+CI installs its system packages with `.github/scripts/apt-install.sh`, not
+apt-get directly: apt on the hosted runners sometimes stalls (a mirror that
+stops answering, man-db's trigger), so each try has a hard time limit and a
+stalled one is killed and retried, and the step itself gives up after 15
+minutes instead of the job's 45.
 
 ## Being polite to APIs
 
