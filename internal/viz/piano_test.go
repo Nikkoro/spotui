@@ -2,10 +2,12 @@ package viz
 
 import (
 	"image/color"
+	"math"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 var ansi = regexp.MustCompile(`\x1b\[[0-9;]*m`)
@@ -113,14 +115,57 @@ func TestPianoEighths(t *testing.T) {
 	if moves < 30 {
 		t.Errorf("the note moved %d times in 32 eighths of a cell", moves)
 	}
-	// a lone note never gives the cells around it a background
+	// the empty parts of the cells at a lone note's two ends get no
+	// background: the terminal, or the shader, shows through
 	for i := range 64 {
-		f := pianoFrame(time.Second + time.Duration(i)*15*time.Millisecond)
-		above := strings.Split(f, "\n")[:8]
-		if s := strings.Join(above, "\n"); strings.Contains(s, "\x1b[48;") {
-			t.Fatalf("a background in the falling area at frame %d:\n%q", i, s)
+		now := time.Second + time.Duration(i)*15*time.Millisecond
+		f := pianoFrame(now)
+		// the note in eighths from the top: 64 to the keys, 32 a second;
+		// an end part way down a cell leaves part of it empty
+		bottom := 64 - int(math.Round((2*time.Second-now).Seconds()*32))
+		top := bottom - 13
+		lines := strings.Split(f, "\n")
+		for _, e := range []int{top, bottom} {
+			if e%8 == 0 || e < 0 || e > 64 {
+				continue
+			}
+			if c := parseCells(lines[e/8])[0]; c.bg != "" {
+				t.Fatalf("frame %d: the cell at eighth %d (%q) has a background:\n%q", i, e, c.r, f)
+			}
 		}
 	}
+}
+
+// termCell is a cell of rendered output: its character, its colours as
+// sent ("" when none).
+type termCell struct {
+	r      rune
+	fg, bg string
+}
+
+// parseCells splits a rendered line into cells, following the colours.
+func parseCells(line string) []termCell {
+	var cells []termCell
+	var fg, bg string
+	for i := 0; i < len(line); {
+		if m := ansi.FindStringIndex(line[i:]); m != nil && m[0] == 0 {
+			seq := line[i : i+m[1]]
+			switch {
+			case seq == "\x1b[0m":
+				fg, bg = "", ""
+			case strings.HasPrefix(seq, "\x1b[38;"):
+				fg = seq
+			case strings.HasPrefix(seq, "\x1b[48;"):
+				bg = seq
+			}
+			i += m[1]
+			continue
+		}
+		r, n := utf8.DecodeRuneInString(line[i:])
+		cells = append(cells, termCell{r, fg, bg})
+		i += n
+	}
+	return cells
 }
 
 func TestSplitCell(t *testing.T) {
@@ -136,6 +181,8 @@ func TestSplitCell(t *testing.T) {
 		{[8]color.RGBA{a, a, a, a, a, e, e, e}, a, e, 5},
 		{[8]color.RGBA{b, b, a, a, a, a, a, a}, b, a, 2},
 		{[8]color.RGBA{a, a, a, e, a, a, a, a}, a, a, 8}, // a gap inside the cell rounds away
+		{[8]color.RGBA{a, a, a, e, e, a, a, a}, a, e, 3}, // two eighths of gap show
+		{[8]color.RGBA{a, a, a, a, b, b, b, e}, a, e, 7}, // the empty eighth stays empty
 	} {
 		top, bottom, split := splitCell(&tc.cell)
 		if split == 8 {
@@ -156,5 +203,76 @@ func BenchmarkPianoRenderer(b *testing.B) {
 	for i := 0; b.Loop(); i++ {
 		p.Now = 2*time.Second + time.Duration(i%60)*16*time.Millisecond
 		_ = r.Render(p)
+	}
+}
+
+// repeatPiano has two notes on one key, back to back.
+func repeatPiano(now time.Duration) Piano {
+	ms := time.Millisecond
+	return Piano{
+		Notes: []PianoNote{
+			{Start: 1500 * ms, End: 2000 * ms, MIDI: 60, Velocity: 0.8},
+			{Start: 1000 * ms, End: 1500 * ms, MIDI: 60, Velocity: 0.8},
+		},
+		Now: now, Fall: 2 * time.Second, Lo: 60, Hi: 71, Width: 12, Height: 10,
+		Low: color.RGBA{120, 40, 200, 255}, High: color.RGBA{255, 60, 120, 255},
+	}
+}
+
+func TestPianoRepeatGap(t *testing.T) {
+	var r PianoRenderer
+	for i := range 64 {
+		now := 200*time.Millisecond + time.Duration(i)*1953125*time.Nanosecond // 1/16 eighth
+		f := r.Render(repeatPiano(now))
+		// in eighths from the top: 64 at the keys, 32 a second
+		nb := 64 - int(math.Round((1500*time.Millisecond-now).Seconds()*32))
+		lane := r.grid[:64]
+		for e := nb; e < nb+pianoGap; e++ {
+			if lane[e].A != 0 {
+				t.Fatalf("frame %d: eighth %d between the notes is drawn", i, e)
+			}
+		}
+		if lane[nb-1].A == 0 || lane[nb+pianoGap].A == 0 {
+			t.Fatalf("frame %d: the gap is wider than %d eighths", i, pianoGap)
+		}
+		// and it shows: a cell over the gap has a part left empty
+		lines := strings.Split(f, "\n")
+		shows := false
+		for _, row := range []int{nb / 8, (nb + pianoGap - 1) / 8} {
+			if c := parseCells(lines[row])[0]; c.bg == "" && c.r != '█' {
+				shows = true
+			}
+		}
+		if !shows {
+			t.Errorf("frame %d: the gap at eighth %d is rounded away:\n%q", i, nb, f)
+		}
+	}
+}
+
+func TestPianoRepeatBlink(t *testing.T) {
+	ms := time.Millisecond
+	var r PianoRenderer
+	for _, tc := range []struct {
+		now time.Duration
+		lit bool
+	}{
+		{0, false},
+		{1200 * ms, true},  // the first note
+		{1480 * ms, false}, // just before the repeat: dark
+		{1520 * ms, true},  // the second
+		{1900 * ms, true},
+	} {
+		p := repeatPiano(tc.now)
+		r.Render(p)
+		if lit := r.lit[0].A != 0; lit != tc.lit {
+			t.Errorf("at %v the key is lit %v, want %v", tc.now, lit, tc.lit)
+		}
+	}
+	// a note on its own stays lit to its end
+	p := repeatPiano(1480 * ms)
+	p.Notes = p.Notes[1:]
+	r.Render(p)
+	if r.lit[0].A == 0 {
+		t.Error("a lone note went dark before its end")
 	}
 }

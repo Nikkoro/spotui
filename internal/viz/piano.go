@@ -1,8 +1,10 @@
 package viz
 
 import (
+	"cmp"
 	"image/color"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 	"unicode/utf8"
@@ -67,12 +69,27 @@ const eighthsPerRow = 8
 
 var upperEighths = [9]rune{' ', '▔', '\U0001FB82', '\U0001FB83', '▀', '\U0001FB84', '\U0001FB85', '\U0001FB86', '█'}
 
+const (
+	// pianoGap is the gap, in eighths of a cell, before a note that
+	// repeats the key: the same size at any zoom, so it reads as a
+	// separator. Two eighths, as one is often rounded away where two
+	// colours share a cell.
+	pianoGap = 2
+	// pianoEdge is how tall, in eighths, the brighter leading edge that
+	// marks where every note starts is.
+	pianoEdge = 3
+	// pianoBlink is the least time a key goes dark between two notes on
+	// it: two frames at 60 fps.
+	pianoBlink = 35 * time.Millisecond
+)
+
 // PianoRenderer draws frames of the piano view, keeping its buffers from
 // one frame to the next: the view is redrawn 60 times a second.
 type PianoRenderer struct {
 	grid   []color.RGBA // the falling area, key by key, eighths top first; zero alpha: empty
 	lit    []color.RGBA // key colour while it sounds
 	labels []pianoLabel // rows x keys
+	order  []int32      // the notes on screen, by key and start
 	out    ansiOut
 }
 
@@ -123,12 +140,40 @@ func (pr *PianoRenderer) Render(p Piano) string {
 	at := func(t time.Duration) int {
 		return depth - int(math.Round(float64(t-p.Now)*scale))
 	}
-	for _, n := range p.Notes {
-		if n.MIDI < p.Lo || n.MIDI > p.Hi || n.End <= p.Now || n.Start >= p.Now+p.Fall {
-			continue
+	// a key goes dark this long between two notes on it, at least: the
+	// gap's fall time, or a couple of frames when notes fall fast
+	blink := max(time.Duration(float64(pianoGap)/scale), pianoBlink)
+
+	// the notes on screen by key, then start, so each knows the next one
+	// on its key
+	pr.order = pr.order[:0]
+	for i, n := range p.Notes {
+		if n.MIDI >= p.Lo && n.MIDI <= p.Hi && n.End > p.Now && n.Start < p.Now+p.Fall+blink {
+			pr.order = append(pr.order, int32(i))
+		}
+	}
+	slices.SortFunc(pr.order, func(a, b int32) int {
+		na, nb := &p.Notes[a], &p.Notes[b]
+		if na.MIDI != nb.MIDI {
+			return na.MIDI - nb.MIDI
+		}
+		return cmp.Compare(na.Start, nb.Start)
+	})
+	for j, i := range pr.order {
+		n := p.Notes[i]
+		var next *PianoNote // the next note on this key
+		if j+1 < len(pr.order) && p.Notes[pr.order[j+1]].MIDI == n.MIDI {
+			next = &p.Notes[pr.order[j+1]]
 		}
 		k := n.MIDI - p.Lo
-		sounding := n.Start <= p.Now
+
+		// the key sounds from the start, and before a repeat it goes
+		// dark for a moment, so two hits read as two
+		end := n.End
+		if next != nil && next.Start < end+blink {
+			end = min(end, next.Start) - blink
+		}
+		sounding := n.Start <= p.Now && p.Now < end
 		c := colourOf(n, sounding)
 		if sounding {
 			pr.lit[k] = c
@@ -137,19 +182,26 @@ func (pr *PianoRenderer) Render(p Piano) string {
 		// its own so it stays the same while the note falls
 		bottom := at(n.Start)
 		top := bottom - max(int(math.Round(float64(n.End-n.Start)*scale)), 1)
+		if next != nil {
+			// the same gap before every repeat, whatever the zoom
+			if nb := at(next.Start) + pianoGap; nb > top {
+				top = min(nb, bottom-1)
+			}
+		}
+		leading := bottom <= depth // the start not yet on the keys
 		top, bottom = max(top, 0), min(bottom, depth)
 		if bottom <= top {
 			continue
 		}
 		lane := pr.grid[k*depth : (k+1)*depth]
-		edge := bottom // the brighter leading edge: half a cell, on wide keys
-		if keyW >= 2 && at(n.Start) <= depth {
-			edge = max(bottom-eighthsPerRow/2, top)
+		edge := bottom // where the brighter leading edge starts
+		if leading {
+			edge = max(bottom-pianoEdge, top)
 		}
 		for e := top; e < edge; e++ {
 			lane[e] = c
 		}
-		hi := lerp(c, color.RGBA{255, 255, 255, 255}, 0.25)
+		hi := lerp(c, color.RGBA{255, 255, 255, 255}, 0.4)
 		for e := edge; e < bottom; e++ {
 			lane[e] = hi
 		}
@@ -228,10 +280,12 @@ func resize[T any](s []T, n int) []T {
 
 // splitCell picks how to show a cell's eight eighths (top first) with at
 // most two colours: top over bottom, the top one split eighths high (8:
-// the whole cell). It keeps as many eighths right as it can, counting an
-// empty eighth drawn or a coloured one left out twice, so a note's edges
-// stay where they are; a third colour, a note shorter than a cell or a
-// gap inside one, is rounded away.
+// the whole cell). It keeps as many eighths right as it can. An empty
+// eighth drawn in a colour counts four times, a coloured one left out
+// twice: a note's edges stay where they are, the gap between two notes
+// on a key shows even inside a cell, and a note in the cell never
+// vanishes. A third colour (a brighter edge, a sliver of a note) is
+// rounded away.
 func splitCell(c *[eighthsPerRow]color.RGBA) (top, bottom color.RGBA, split int) {
 	uniform := true
 	for _, x := range c[1:] {
@@ -260,7 +314,7 @@ func splitCell(c *[eighthsPerRow]color.RGBA) (top, bottom color.RGBA, split int)
 		if cols[j].A == 0 {
 			return 2 * m
 		}
-		return m + int(empty[to]-empty[from])
+		return m + 3*int(empty[to]-empty[from])
 	}
 	n := 0
 	for _, x := range c {
@@ -284,7 +338,7 @@ func splitCell(c *[eighthsPerRow]color.RGBA) (top, bottom color.RGBA, split int)
 			}
 		}
 	}
-	best := 3 * eighthsPerRow
+	best := math.MaxInt
 	for i := range n { // top colour
 		for j := range n { // bottom colour
 			if i == j {
@@ -297,8 +351,12 @@ func splitCell(c *[eighthsPerRow]color.RGBA) (top, bottom color.RGBA, split int)
 			}
 		}
 	}
-	// one colour for the whole cell, if that is closer
+	// one colour for the whole cell, if that is closer; never all empty
+	// when something is there
 	for j := range n {
+		if cols[j].A == 0 {
+			continue
+		}
 		if m := miss(j, 0, eighthsPerRow); m < best {
 			best, top, bottom, split = m, cols[j], cols[j], eighthsPerRow
 		}

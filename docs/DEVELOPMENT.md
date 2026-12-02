@@ -217,11 +217,16 @@ preview renders it as `1b-piano` with invented notes.
 
 The bars are drawn in eighths of a cell: each cell is split into two
 colours at most (`splitCell` picks the split that keeps the most eighths
-right, an empty eighth counting double so edges stay put), and a part
-that is empty is never given a background, so the WT shader shows
-through. The view's playhead is `pianoClock` (`internal/ui/piano.go`),
-stepped on every frame: the player's position snaps a few tens of ms at
-each event, which showed as jerks. The view is drawn at 60 fps while on
+right: an empty eighth drawn in a colour counts four, a coloured one left
+out two, a wrong colour one, so edges stay put and the gap before a
+repeated note shows even inside a cell), and a part that is empty is
+never given a background, so the WT shader shows through. Notes are
+sorted by key and start each frame, so each knows the next on its key:
+`pianoGap` eighths are left before it, and the key goes dark for
+`pianoBlink` at least before it sounds. The view's playhead is
+`pianoClock` (`internal/ui/piano.go`), stepped on every frame: the
+player's position snaps a few tens of ms at each event, which showed as
+jerks. The view is drawn at 60 fps while on
 screen (`pianoVisible`), the analysis staying at 30 as for the shader.
 Measure the renderer with
 
