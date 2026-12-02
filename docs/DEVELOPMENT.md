@@ -138,6 +138,12 @@ Publishing a release on GitHub (which creates its `v*` tag), or pushing a
 Windows binaries, attaches them with a `SHA256SUMS` file, and `spotui update`
 picks them up.
 
+CI installs its system packages with `.github/scripts/apt-install.sh`, not
+apt-get directly: apt on the hosted runners sometimes stalls (a mirror that
+stops answering, man-db's trigger), so each try has a hard time limit and a
+stalled one is killed and retried, and the step itself gives up after 15
+minutes instead of the job's 45.
+
 ## Being polite to APIs
 
 Every outside API spotui talks to is rate limited on its side, so each
