@@ -295,7 +295,8 @@ The keyboard looks like a piano's: two to four rows high with the view,
 black keys over the top two thirds (narrower than the white ones when a
 key has two columns), a thin line between white keys that touch. A key
 that sounds lights up whole in the colour of its note and dims back as
-the note ends. A faint line runs up each black key's lane, so a note on a
+the note ends; the white keys are about as wide as each other. A faint
+line runs up each black key's lane, so a note on a
 black key can be followed down to it; it is drawn as a line, without a
 background, so the Windows Terminal shader still shows around it.
 

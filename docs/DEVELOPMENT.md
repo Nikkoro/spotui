@@ -229,7 +229,9 @@ sorted by key and start each frame, so each knows the next on its key:
 `pianoGap` eighths are left before it, and the key goes dark for
 `pianoBlink` at least before it sounds. The keyboard is laid out by
 `PianoRenderer.keyboard` as cells (`kbCell`: a character, its colour and
-background), so `TestPianoKeyboard` can check where the black keys sit,
+background), in half columns: the lanes are one width for every key, but
+the white keys share the octave as on a piano (`whiteSpan`), so they are
+as wide as each other; `TestPianoKeyboard` checks where the keys sit,
 how wide they are and what lights up; `keyboardRows` sets its height.
 The view's playhead is `pianoClock` (`internal/ui/piano.go`), stepped on
 every frame: the player's position snaps a few tens of ms at each event,

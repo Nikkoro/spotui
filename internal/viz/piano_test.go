@@ -298,46 +298,83 @@ func keyboardFrame(r *PianoRenderer, keyW, key int, now time.Duration) {
 func TestPianoKeyboard(t *testing.T) {
 	var r PianoRenderer
 	cell := func(keyW, row, col int) kbCell { return r.kb[row*12*keyW+col] }
+	white := func(c color.RGBA) kbCell { return kbCell{r: '█', fg: c} }
 
-	// two columns a key, nothing playing
+	// two columns a key, nothing playing: an octave is 48 half columns,
+	// C 0-6 D 7-12 E 13-19 F 20-26 G 27-33 A 34-40 B 41-47; C# over
+	// 5-6, D# 13-14, F# 25-26, G# 33-34, A# 41-42
 	keyboardFrame(&r, 2, 60, 0)
 	for _, tc := range []struct {
 		row, col int
 		want     kbCell
 	}{
-		{0, 0, kbCell{r: '█', fg: pianoWhite}},                      // C
-		{0, 2, kbCell{r: '▐', fg: pianoBlack, bg: pianoWhite}},      // C#, one column wide in the middle
-		{0, 3, kbCell{r: '▌', fg: pianoBlack, bg: pianoWhite}},      //
-		{1, 2, kbCell{r: '▐', fg: pianoBlack, bg: pianoWhite}},      // two rows of three
-		{2, 2, kbCell{r: '█', fg: pianoWhite}},                      // under C#: C
-		{2, 3, kbCell{r: '▏', fg: pianoSeparator, bg: pianoWhite}},  // and D, a line between
-		{0, 10, kbCell{r: '▏', fg: pianoSeparator, bg: pianoWhite}}, // F after E: a line
-		{2, 10, kbCell{r: '▏', fg: pianoSeparator, bg: pianoWhite}},
-		{0, 6, kbCell{r: '▐', fg: pianoBlack, bg: pianoWhite}},  // D#
-		{0, 12, kbCell{r: '▐', fg: pianoBlack, bg: pianoWhite}}, // F#
+		{0, 0, white(pianoWhite)},                                   // C
+		{0, 2, kbCell{r: '▌', fg: pianoWhite, bg: pianoBlack}},      // C, then C#
+		{0, 3, kbCell{r: '▌', fg: pianoBlack, bg: pianoWhite}},      // C#, then D: a column wide
+		{1, 3, kbCell{r: '▌', fg: pianoBlack, bg: pianoWhite}},      // two rows of three
+		{2, 2, white(pianoWhite)},                                   // under C#: C
+		{2, 3, kbCell{r: '│', fg: pianoSeparator, bg: pianoWhite}},  // then a line, D
+		{0, 10, kbCell{r: '▏', fg: pianoSeparator, bg: pianoWhite}}, // E|F, where their lanes meet
+		{2, 10, kbCell{r: '▏', fg: pianoSeparator, bg: pianoWhite}}, //
+		{0, 13, kbCell{r: '▌', fg: pianoBlack, bg: pianoWhite}},     // F#, then G
+		{2, 13, kbCell{r: '│', fg: pianoSeparator, bg: pianoWhite}}, // F|G under it
+		{0, 7, kbCell{r: '▌', fg: pianoBlack, bg: pianoWhite}},      // D#'s right half
+		{0, 6, kbCell{r: '▌', fg: pianoWhite, bg: pianoBlack}},      // D, then D#
+		{2, 6, kbCell{r: '│', fg: pianoSeparator, bg: pianoWhite}},  // under D#: D|E
+		{2, 7, white(pianoWhite)},                                   // E
 	} {
 		if got := cell(2, tc.row, tc.col); got != tc.want {
 			t.Errorf("two columns, row %d col %d: %+v, want %+v", tc.row, tc.col, got, tc.want)
 		}
 	}
 
+	// the white keys are as wide as each other, give or take half a column,
+	// and each sits under its own lane
+	for _, keyW := range []int{1, 2, 3} {
+		keyboardFrame(&r, keyW, 60, 0)
+		width := map[int16]int{}
+		for _, m := range r.whiteAt {
+			width[m]++
+		}
+		lo, hi := 1<<30, 0
+		for m, w := range width {
+			if m != 60 && m != 71 { // the ends may be cut
+				lo, hi = min(lo, w), max(hi, w)
+			}
+		}
+		if hi-lo > 1 {
+			t.Errorf("%d columns a key: white keys from %d to %d half columns wide", keyW, lo, hi)
+		}
+		for k := range 12 {
+			if IsBlackKey(60 + k) {
+				continue
+			}
+			for h := 2 * k * keyW; h < 2*(k+1)*keyW; h++ {
+				if r.whiteAt[h] != int16(60+k) {
+					t.Errorf("%d columns a key: half column %d of %s's lane is under %d", keyW, h, noteNames[k], r.whiteAt[h])
+				}
+			}
+		}
+	}
+
 	// one column a key: black keys a whole column, a line under them
 	keyboardFrame(&r, 1, 60, 0)
-	if got := cell(1, 0, 1); got != (kbCell{r: '█', fg: pianoBlack}) {
+	if got := cell(1, 0, 1); got != white(pianoBlack) {
 		t.Errorf("one column, C#: %+v", got)
 	}
 	if got := cell(1, 2, 1); got != (kbCell{r: '│', fg: pianoSeparator, bg: pianoWhite}) {
 		t.Errorf("one column, under C#: %+v", got)
 	}
 
-	// D sounding lights all of D: its columns and its halves under C# and D#
+	// D sounding lights all of D: its columns and its parts beside and
+	// under C# and D#
 	keyboardFrame(&r, 2, 62, 1500*time.Millisecond)
 	d := cell(2, 0, 4).fg
 	if d == pianoWhite || d.A == 0 {
 		t.Fatalf("D not lit: %+v", cell(2, 0, 4))
 	}
-	if cell(2, 2, 3).bg != d || cell(2, 2, 6).fg != d || cell(2, 0, 3).bg != d {
-		t.Errorf("D's parts beside and under the black keys are not lit: %+v %+v %+v", cell(2, 2, 3), cell(2, 2, 6), cell(2, 0, 3))
+	if cell(2, 0, 3).bg != d || cell(2, 0, 6).fg != d || cell(2, 2, 3).bg != d || cell(2, 2, 6).fg != d {
+		t.Errorf("D's parts by the black keys are not lit: %+v %+v %+v %+v", cell(2, 0, 3), cell(2, 0, 6), cell(2, 2, 3), cell(2, 2, 6))
 	}
 	if cell(2, 2, 2).fg != pianoWhite {
 		t.Errorf("C lit with D: %+v", cell(2, 2, 2))
@@ -345,7 +382,7 @@ func TestPianoKeyboard(t *testing.T) {
 
 	// C# sounding lights its rectangle only, not the white keys under it
 	keyboardFrame(&r, 2, 61, 1500*time.Millisecond)
-	if c := cell(2, 0, 2); c.fg == pianoBlack || c.bg != pianoWhite {
+	if c := cell(2, 0, 3); c.fg == pianoBlack || c.bg != pianoWhite {
 		t.Errorf("C# not lit: %+v", c)
 	}
 	if c := cell(2, 2, 2); c.fg != pianoWhite {

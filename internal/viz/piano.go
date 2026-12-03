@@ -88,13 +88,14 @@ const (
 // PianoRenderer draws frames of the piano view, keeping its buffers from
 // one frame to the next: the view is redrawn 60 times a second.
 type PianoRenderer struct {
-	grid   []color.RGBA // the falling area, key by key, eighths top first; zero alpha: empty
-	lit    []color.RGBA // key colour while it sounds
-	litAmt []float32    // how lit each key is, 0..1: it dims back after a note
-	kb     []kbCell     // the keyboard's cells
-	labels []pianoLabel // rows x keys
-	order  []int32      // the notes on screen, by key and start
-	out    ansiOut
+	grid             []color.RGBA // the falling area, key by key, eighths top first; zero alpha: empty
+	lit              []color.RGBA // key colour while it sounds
+	litAmt           []float32    // how lit each key is, 0..1: it dims back after a note
+	kb               []kbCell     // the keyboard's cells
+	whiteAt, blackAt []int16      // per half column: the white key (MIDI), the black one over it (key+1, 0 none)
+	labels           []pianoLabel // rows x keys
+	order            []int32      // the notes on screen, by key and start
+	out              ansiOut
 }
 
 // pianoLabel is a note name written on a bar.
@@ -275,8 +276,8 @@ func (pr *PianoRenderer) Render(p Piano) string {
 var (
 	pianoWhite     = color.RGBA{214, 214, 220, 255}
 	pianoBlack     = color.RGBA{36, 36, 44, 255}
-	pianoSeparator = color.RGBA{112, 112, 124, 255} // the line between two white keys
-	pianoLane      = color.RGBA{50, 50, 62, 255}    // the line down a black key's lane
+	pianoSeparator = color.RGBA{80, 80, 92, 255} // the line between two white keys
+	pianoLane      = color.RGBA{50, 50, 62, 255} // the line down a black key's lane
 )
 
 // keyboardRows is how tall the keyboard is in a view h rows high: 2 to 4
@@ -294,66 +295,77 @@ type kbCell struct {
 	fg, bg color.RGBA // bg with zero alpha: none
 }
 
-// keyboard lays out the keyboard, rows x keys*keyW cells: white keys full
-// height with a thin line between two that touch, black keys over the top
-// two thirds, narrower than a column pair where they have two (half
-// blocks, the white keys' colour beside them), and below them the white
-// keys on either side meeting. A key lit by a note takes its colour all
-// over, white or black.
+// whiteIndex is a white key's place in its octave, C 0 to B 6; -1 for a
+// black key.
+var whiteIndex = [12]int{0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6}
+
+// keyboard lays out the keyboard, rows x keys*keyW cells, in half
+// columns. The notes fall in lanes of one width for every key, but on the
+// keyboard the white keys share the octave about evenly, as on a piano
+// (whiteSpan), each still under its own lane. The black keys sit over the
+// middle two half columns of their lanes (a column wide), over the top
+// two thirds; a thin line parts white keys where they touch. A key lit by
+// a note takes its colour all over, white or black.
 func (pr *PianoRenderer) keyboard(lo, keys, keyW, rows int) []kbCell {
 	cols := keys * keyW
+	halves := 2 * cols
 	pr.kb = resize(pr.kb, rows*cols)
+	pr.whiteAt = resize(pr.whiteAt, halves)
+	pr.blackAt = resize(pr.blackAt, halves)
+	for m := lo - 11; m < lo+keys+11; m++ {
+		j := whiteIndex[m%12]
+		if j < 0 {
+			continue
+		}
+		base := (m - m%12 - lo) * 2 * keyW // where the octave's C lane starts
+		from, to := whiteSpan(j, keyW)
+		from, to = base+from, base+to
+		for h := max(from, 0); h < min(to, halves); h++ {
+			pr.whiteAt[h] = int16(m)
+		}
+	}
+	for k := range keys {
+		if IsBlackKey(lo + k) {
+			c := (2*k + 1) * keyW
+			pr.blackAt[c-1], pr.blackAt[c] = int16(k+1), int16(k+1)
+		}
+	}
 	blackRows := rows
 	if rows >= 2 {
 		blackRows = (2*rows + 1) / 3
 	}
-	black := func(k int) bool { return k >= 0 && k < keys && IsBlackKey(lo+k) }
-	colour := func(k int) color.RGBA {
-		base := pianoWhite
-		if black(k) {
-			base = pianoBlack
-		}
+	lit := func(base color.RGBA, k int) color.RGBA {
 		if k < 0 || k >= keys || pr.litAmt[k] <= 0 {
 			return base
 		}
 		return lerp(base, pr.lit[k], float64(pr.litAmt[k]))
 	}
 	for r := range rows {
-		row := pr.kb[r*cols : (r+1)*cols]
-		for k := range keys {
-			x := row[k*keyW : (k+1)*keyW]
-			c := colour(k)
-			for i := range x {
-				x[i] = kbCell{r: '█', fg: c}
+		top := r < blackRows
+		black := func(h int) bool { return top && pr.blackAt[h] != 0 }
+		colour := func(h int) color.RGBA {
+			if black(h) {
+				return lit(pianoBlack, int(pr.blackAt[h])-1)
 			}
+			return lit(pianoWhite, int(pr.whiteAt[h])-lo)
+		}
+		// a line between two white keys that touch, before half h
+		parted := func(h int) bool {
+			return h > 0 && !black(h) && !black(h-1) && pr.whiteAt[h] != pr.whiteAt[h-1]
+		}
+		row := pr.kb[r*cols : (r+1)*cols]
+		for c := range row {
+			h := 2 * c
+			left, right := colour(h), colour(h+1)
 			switch {
-			case !black(k):
-				if k > 0 && !black(k-1) { // E|F, B|C
-					x[0] = kbCell{r: '▏', fg: pianoSeparator, bg: c}
-				}
-			case r < blackRows:
-				if keyW >= 2 {
-					x[0] = kbCell{r: '▐', fg: c, bg: colour(k - 1)}
-					x[keyW-1] = kbCell{r: '▌', fg: c, bg: colour(k + 1)}
-				}
-			default: // under the black key the white ones meet
-				left, right := colour(k-1), colour(k+1)
-				if keyW == 1 {
-					if left == right {
-						x[0] = kbCell{r: '│', fg: pianoSeparator, bg: left}
-					} else {
-						x[0] = kbCell{r: '▌', fg: left, bg: right}
-					}
-					break
-				}
-				for i := range x {
-					if i < keyW/2 {
-						x[i] = kbCell{r: '█', fg: left}
-					} else {
-						x[i] = kbCell{r: '█', fg: right}
-					}
-				}
-				x[keyW/2] = kbCell{r: '▏', fg: pianoSeparator, bg: right}
+			case left != right:
+				row[c] = kbCell{r: '▌', fg: left, bg: right}
+			case parted(h + 1):
+				row[c] = kbCell{r: '│', fg: pianoSeparator, bg: left}
+			case parted(h):
+				row[c] = kbCell{r: '▏', fg: pianoSeparator, bg: left}
+			default:
+				row[c] = kbCell{r: '█', fg: left}
 			}
 		}
 	}
@@ -585,4 +597,19 @@ func (w *ansiOut) lane(keyW int) {
 			w.b = append(w.b, ' ')
 		}
 	}
+}
+
+// whiteSpan is where white key j (C 0 to B 6) lies on the keyboard, in
+// half columns from its octave's C lane. E and F touch where their lanes
+// do, so C, D and E share the five lanes up to there and F, G, A and B the
+// seven after, as on a piano: with two columns a key they are 7, 6 and 7
+// half columns wide, then 7 each, and every white key covers its lane.
+func whiteSpan(j, keyW int) (from, to int) {
+	round := func(x, y int) int { return (2*x + y) / (2 * y) }
+	if j < 3 {
+		span := 10 * keyW
+		return round(j*span, 3), round((j+1)*span, 3)
+	}
+	base, span := 10*keyW, 14*keyW
+	return base + round((j-3)*span, 4), base + round((j-2)*span, 4)
 }
