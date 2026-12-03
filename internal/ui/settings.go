@@ -304,7 +304,7 @@ func (m Model) settings() []setting {
 			hide:  func(m Model) bool { return !m.cfg.Piano.Enabled },
 			value: func(m Model) string { return itoa(m.cfg.Piano.MinVelocity) },
 			set: func(m *Model, v string) (any, tea.Cmd) {
-				m.cfg.Piano.MinVelocity = atoiOr(v, 35)
+				m.cfg.Piano.MinVelocity = atoiOr(v, 30)
 				return m.cfg.Piano.MinVelocity, nil
 			}},
 		{group: "Visualizer", label: "  Note names", kind: setBool, section: "piano", key: "names",

@@ -210,8 +210,12 @@ each side), notes found over the last 10 s each time and settled behind.
 The piano view: `player.AnalysisHook` (vendored patch 14) hands every
 loaded stream to `transcribe.Manager` (set up in `cmd/spotui/main.go`),
 which transcribes it when `[piano] enabled` and caches the notes as
-`notes/bp1-<track id>.json.gz` (bump `cacheVersion` when the model or note
-creation changes). `internal/viz/piano.go` draws a frame from the notes
+`notes/bp2-<track id>.json.gz` (bump `cacheVersion` when the model or note
+creation changes). Note creation follows Basic Pitch's exactly, but with
+notes from 5 frames (58 ms; `DefaultNoteParams`): its own 11 frames
+(`BasicPitchNoteParams`, which the goldens use) dropped fast runs. Notes
+of 1-2 frames are mostly blips, with a median velocity near 20 % against
+about 45 % for real ones; `min_velocity` hides them. `internal/viz/piano.go` draws a frame from the notes
 and the playhead; `internal/ui/piano.go` picks the keys and colours. The
 preview renders it as `1b-piano` with invented notes.
 

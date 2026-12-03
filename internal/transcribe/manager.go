@@ -37,8 +37,8 @@ type managed struct {
 const keepTracks = 4
 
 // cacheVersion changes when the model or note creation changes, so old
-// cached notes are not used.
-const cacheVersion = "bp1"
+// cached notes are not used. bp2: notes from 58 ms, not 139 (#97).
+const cacheVersion = "bp2"
 
 // NewManager caches notes under dir (may be ""). It does nothing until
 // SetEnabled(true).

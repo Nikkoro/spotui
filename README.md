@@ -213,7 +213,7 @@ style = "bars"            # bars | mirror | wave | piano
 enabled = false           # transcribe tracks (about 5 s of one CPU core per track, once; cached)
 fall_ms = 1250            # how long a note takes to fall onto the keyboard
 range = "auto"            # auto (follows the music) | full (all 88 keys, needs a wide window)
-min_velocity = 35         # hide notes the model is less sure of, in percent
+min_velocity = 30         # hide notes the model is less sure of, in percent
 names = true              # note names on the bars when a key is two columns wide
 
 [lyrics]
@@ -275,7 +275,9 @@ through the track ahead of playback and Spotify's Basic Pitch model
 notes. That takes a few seconds per track, once: the notes are kept in the
 cache (`notes/`), so a track played again shows at once. It works best on
 piano and other clear melodies; on busy mixes it shows the strongest
-parts, and "Quiet notes hidden" keeps it readable.
+parts, and "Quiet notes hidden" keeps it readable. Notes from about 60 ms
+long are kept, so fast runs show; at the default 30 % the quietest few
+notes, mostly echoes and overtones, stay hidden (0 shows all of them).
 
 The notes move an eighth of a row at a time, redrawn 60 times a second
 while the view is on screen. Fall time sets how fast they come down
