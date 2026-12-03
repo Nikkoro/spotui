@@ -235,8 +235,8 @@ func (pr *PianoRenderer) Render(p Piano) string {
 		for k := range keys {
 			cell := pr.grid[k*depth+r*eighthsPerRow:][:eighthsPerRow]
 			top, bottom, split := splitCell((*[eighthsPerRow]color.RGBA)(cell))
-			if top.A == 0 && bottom.A == 0 && IsBlackKey(p.Lo+k) {
-				w.lane(keyW) // a black key's lane: a faint line down its middle
+			if pc := (p.Lo + k) % 12; top.A == 0 && bottom.A == 0 && k > 0 && (pc == 0 || pc == 5) {
+				w.guide(keyW) // B|C, E|F: a faint line where white keys touch
 				continue
 			}
 			x := 0
@@ -277,7 +277,7 @@ var (
 	pianoWhite     = color.RGBA{214, 214, 220, 255}
 	pianoBlack     = color.RGBA{36, 36, 44, 255}
 	pianoSeparator = color.RGBA{80, 80, 92, 255} // the line between two white keys
-	pianoLane      = color.RGBA{50, 50, 62, 255} // the line down a black key's lane
+	pianoGuide     = color.RGBA{58, 58, 72, 255} // the faint line up from B|C and E|F
 )
 
 // keyboardRows is how tall the keyboard is in a view h rows high: 2 to 4
@@ -358,6 +358,13 @@ func (pr *PianoRenderer) keyboard(lo, keys, keyW, rows int) []kbCell {
 			h := 2 * c
 			left, right := colour(h), colour(h+1)
 			switch {
+			case left != right && parted(h+1):
+				// two white keys, one lit: the line stays, on the lit one
+				bg := left
+				if left == pianoWhite {
+					bg = right
+				}
+				row[c] = kbCell{r: '│', fg: pianoSeparator, bg: bg}
 			case left != right:
 				row[c] = kbCell{r: '▌', fg: left, bg: right}
 			case parted(h + 1):
@@ -580,22 +587,16 @@ func vivid(c color.RGBA, v float64) color.RGBA {
 	return color.RGBA{f(c.R), f(c.G), f(c.B), 255}
 }
 
-// lane draws an empty cell of a black key's lane, keyW columns: a faint
-// line down the middle, no background (the shader shows around it).
-func (w *ansiOut) lane(keyW int) {
+// guide draws an empty cell of a C or an F lane, keyW columns: a faint
+// line at its left edge, where the white keys touch (B|C, E|F), so the
+// octave reads in groups of two and three black keys as on the keyboard.
+// No background: the shader shows around it.
+func (w *ansiOut) guide(keyW int) {
 	w.noBg()
-	w.setFg(pianoLane)
-	for i := range keyW {
-		switch {
-		case keyW%2 == 1 && i == keyW/2:
-			w.rune('│')
-		case keyW%2 == 0 && i == keyW/2-1:
-			w.rune('▕')
-		case keyW%2 == 0 && i == keyW/2:
-			w.rune('▏')
-		default:
-			w.b = append(w.b, ' ')
-		}
+	w.setFg(pianoGuide)
+	w.rune('▏')
+	for range keyW - 1 {
+		w.b = append(w.b, ' ')
 	}
 }
 

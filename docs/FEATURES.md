@@ -313,5 +313,7 @@ Piano view, experimental (#86, on `feature/piano`):
       white keys; a
       sounding key lit all over (a white key's parts beside and under the
       black ones too) and dimming back over 200 ms after its note (a repeat
-      still blinks); a faint line, no background, up each black key's lane.
+      still blinks, and the lines beside a lit key stay); faint lines, no
+      background, up from B|C and E|F (a line over every black key's lane
+      was tried first: too busy).
       About 45 us a frame, from 34

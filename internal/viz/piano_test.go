@@ -373,8 +373,12 @@ func TestPianoKeyboard(t *testing.T) {
 	if d == pianoWhite || d.A == 0 {
 		t.Fatalf("D not lit: %+v", cell(2, 0, 4))
 	}
-	if cell(2, 0, 3).bg != d || cell(2, 0, 6).fg != d || cell(2, 2, 3).bg != d || cell(2, 2, 6).fg != d {
+	if cell(2, 0, 3).bg != d || cell(2, 0, 6).fg != d || cell(2, 2, 3).bg != d || cell(2, 2, 6).bg != d {
 		t.Errorf("D's parts by the black keys are not lit: %+v %+v %+v %+v", cell(2, 0, 3), cell(2, 0, 6), cell(2, 2, 3), cell(2, 2, 6))
+	}
+	// and the lines to C and E stay
+	if cell(2, 2, 3).r != '│' || cell(2, 2, 6).r != '│' {
+		t.Errorf("the lines beside lit D went: %+v %+v", cell(2, 2, 3), cell(2, 2, 6))
 	}
 	if cell(2, 2, 2).fg != pianoWhite {
 		t.Errorf("C lit with D: %+v", cell(2, 2, 2))
@@ -400,9 +404,10 @@ func TestPianoKeyboard(t *testing.T) {
 	}
 }
 
-func TestPianoLanes(t *testing.T) {
-	// an empty view: a faint line down each black key's lane, no background
-	out := RenderPiano(Piano{Now: 0, Fall: time.Second, Lo: 60, Hi: 71, Width: 24, Height: 12})
+func TestPianoGuides(t *testing.T) {
+	// an empty view from A3: a faint line, no background, at the left edge
+	// of the C and the F lanes (B|C, E|F), nowhere else
+	out := RenderPiano(Piano{Now: 0, Fall: time.Second, Lo: 57, Hi: 68, Width: 24, Height: 12})
 	line := strings.Split(out, "\n")[0]
 	cells := parseCells(line)
 	if len(cells) != 24 {
@@ -410,10 +415,7 @@ func TestPianoLanes(t *testing.T) {
 	}
 	for col, c := range cells {
 		want := ' '
-		switch col {
-		case 2, 6, 12, 16, 20: // the left column of C#, D#, F#, G#, A#
-			want = '▕'
-		case 3, 7, 13, 17, 21:
+		if col == 6 || col == 16 { // C4, F4
 			want = '▏'
 		}
 		if c.r != want || c.bg != "" {

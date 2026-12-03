@@ -128,7 +128,7 @@ PREVIEW_DIR=/tmp/frames go test -tags preview -run Preview ./internal/ui
   gets a background so the WT shader shows; `pianoGap` eighths before a
   note that repeats its key, which goes dark between hits; `keyboard`
   lays out the piano keys as cells, a lit key dims back over `pianoFade`;
-  a black key's lane is a line, no background; the upper
+  faint lines up from B|C and E|F, no background; the upper
   eighths are Symbols for Legacy Computing) and `internal/ui/piano.go` (visualizer
   style `piano`, `[piano]` settings, `pianoClock`: the view's own eased
   playhead, never back while playing; 60 fps while `pianoVisible`).

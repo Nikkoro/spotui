@@ -292,13 +292,13 @@ leaves a small gap before the next note, so a repeated note falls as
 separate bars; its key goes dark for a moment between the hits.
 
 The keyboard looks like a piano's: two to four rows high with the view,
-black keys over the top two thirds (narrower than the white ones when a
-key has two columns), a thin line between white keys that touch. A key
-that sounds lights up whole in the colour of its note and dims back as
-the note ends; the white keys are about as wide as each other. A faint
-line runs up each black key's lane, so a note on a
-black key can be followed down to it; it is drawn as a line, without a
-background, so the Windows Terminal shader still shows around it.
+white keys about as wide as each other with a thin line between them,
+black keys over the top two thirds. A key that sounds lights up whole in
+the colour of its note and dims back as the note ends. Faint lines run up
+from where the white keys touch (B|C and E|F), so the falling notes read
+in the same groups of two and three black keys as the keyboard; they are
+drawn without a background, so the Windows Terminal shader still shows
+around them.
 
 ## Control from other terminals
 
