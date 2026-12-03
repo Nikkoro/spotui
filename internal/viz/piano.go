@@ -81,6 +81,8 @@ const (
 	// pianoBlink is the least time a key goes dark between two notes on
 	// it: two frames at 60 fps.
 	pianoBlink = 35 * time.Millisecond
+	// pianoFade is how long a key takes to dim back after its note.
+	pianoFade = 200 * time.Millisecond
 )
 
 // PianoRenderer draws frames of the piano view, keeping its buffers from
@@ -88,6 +90,8 @@ const (
 type PianoRenderer struct {
 	grid   []color.RGBA // the falling area, key by key, eighths top first; zero alpha: empty
 	lit    []color.RGBA // key colour while it sounds
+	litAmt []float32    // how lit each key is, 0..1: it dims back after a note
+	kb     []kbCell     // the keyboard's cells
 	labels []pianoLabel // rows x keys
 	order  []int32      // the notes on screen, by key and start
 	out    ansiOut
@@ -106,23 +110,20 @@ func RenderPiano(p Piano) string {
 }
 
 // Render draws the view: the notes as bars, in eighths of a cell, over a
-// one or two row keyboard whose keys light up in the colour of what plays
-// them.
+// keyboard whose keys light up in the colour of what plays them.
 func (pr *PianoRenderer) Render(p Piano) string {
 	keys := p.Hi - p.Lo + 1
 	if p.Width < 1 || p.Height < 2 || keys < 1 || p.Fall <= 0 {
 		return ""
 	}
 	keyW := max(p.Width/keys, 1)
-	kbRows := 1
-	if p.Height >= 8 {
-		kbRows = 2
-	}
+	kbRows := keyboardRows(p.Height)
 	rows := p.Height - kbRows
 	depth := rows * eighthsPerRow // eighths from the top of the view to the keyboard
 
 	pr.grid = resize(pr.grid, keys*depth)
 	pr.lit = resize(pr.lit, keys)
+	pr.litAmt = resize(pr.litAmt, keys)
 	pr.labels = resize(pr.labels, rows*keys)
 
 	colourOf := func(n PianoNote, sounding bool) color.RGBA {
@@ -148,7 +149,7 @@ func (pr *PianoRenderer) Render(p Piano) string {
 	// on its key
 	pr.order = pr.order[:0]
 	for i, n := range p.Notes {
-		if n.MIDI >= p.Lo && n.MIDI <= p.Hi && n.End > p.Now && n.Start < p.Now+p.Fall+blink {
+		if n.MIDI >= p.Lo && n.MIDI <= p.Hi && n.End+pianoFade > p.Now && n.Start < p.Now+p.Fall+blink {
 			pr.order = append(pr.order, int32(i))
 		}
 	}
@@ -175,8 +176,15 @@ func (pr *PianoRenderer) Render(p Piano) string {
 		}
 		sounding := n.Start <= p.Now && p.Now < end
 		c := colourOf(n, sounding)
-		if sounding {
-			pr.lit[k] = c
+		switch {
+		case sounding:
+			pr.lit[k], pr.litAmt[k] = c, 1
+		case n.Start <= p.Now && end == n.End && p.Now < end+pianoFade:
+			// the key dims back after the note (before a repeat it
+			// blinks instead)
+			if a := float32(1 - (p.Now-end).Seconds()/pianoFade.Seconds()); a > pr.litAmt[k] {
+				pr.lit[k], pr.litAmt[k] = colourOf(n, true), a
+			}
 		}
 		// the bottom edge is the note's start; the length is rounded on
 		// its own so it stays the same while the note falls
@@ -226,6 +234,10 @@ func (pr *PianoRenderer) Render(p Piano) string {
 		for k := range keys {
 			cell := pr.grid[k*depth+r*eighthsPerRow:][:eighthsPerRow]
 			top, bottom, split := splitCell((*[eighthsPerRow]color.RGBA)(cell))
+			if top.A == 0 && bottom.A == 0 && IsBlackKey(p.Lo+k) {
+				w.lane(keyW) // a black key's lane: a faint line down its middle
+				continue
+			}
 			x := 0
 			if lb := pr.labels[r*keys+k]; lb.text != "" {
 				// the name, dark on the bar's colour
@@ -241,31 +253,111 @@ func (pr *PianoRenderer) Render(p Piano) string {
 		w.endLine(true)
 	}
 
-	// keyboard: white keys light, black keys dark, sounding keys lit
-	white, black := color.RGBA{214, 214, 220, 255}, color.RGBA{36, 36, 44, 255}
+	cols := keys * keyW
+	kb := pr.keyboard(p.Lo, keys, keyW, kbRows)
 	for r := range kbRows {
 		w.spaces(pad)
-		for k := range keys {
-			midi := p.Lo + k
-			c := white
-			if IsBlackKey(midi) {
-				c = black
+		for _, c := range kb[r*cols : (r+1)*cols] {
+			if c.bg.A == 0 {
+				w.noBg()
+			} else {
+				w.setBg(c.bg)
 			}
-			if l := pr.lit[k]; l.A != 0 {
-				c = l
-			}
-			if r == kbRows-1 && kbRows == 2 && IsBlackKey(midi) && pr.lit[k].A == 0 {
-				c = lerp(white, black, 0.25) // the lower row: black keys don't reach it
-			}
-			w.noBg()
-			w.setFg(c)
-			for range keyW {
-				w.rune('█')
-			}
+			w.setFg(c.fg)
+			w.rune(c.r)
 		}
 		w.endLine(r < kbRows-1)
 	}
 	return string(w.b)
+}
+
+// The keyboard's colours.
+var (
+	pianoWhite     = color.RGBA{214, 214, 220, 255}
+	pianoBlack     = color.RGBA{36, 36, 44, 255}
+	pianoSeparator = color.RGBA{112, 112, 124, 255} // the line between two white keys
+	pianoLane      = color.RGBA{50, 50, 62, 255}    // the line down a black key's lane
+)
+
+// keyboardRows is how tall the keyboard is in a view h rows high: 2 to 4
+// rows, so the keys read as keys, one in a very small view.
+func keyboardRows(h int) int {
+	if h < 6 {
+		return 1
+	}
+	return min(max((h+2)/4, 2), 4)
+}
+
+// kbCell is a cell of the keyboard.
+type kbCell struct {
+	r      rune
+	fg, bg color.RGBA // bg with zero alpha: none
+}
+
+// keyboard lays out the keyboard, rows x keys*keyW cells: white keys full
+// height with a thin line between two that touch, black keys over the top
+// two thirds, narrower than a column pair where they have two (half
+// blocks, the white keys' colour beside them), and below them the white
+// keys on either side meeting. A key lit by a note takes its colour all
+// over, white or black.
+func (pr *PianoRenderer) keyboard(lo, keys, keyW, rows int) []kbCell {
+	cols := keys * keyW
+	pr.kb = resize(pr.kb, rows*cols)
+	blackRows := rows
+	if rows >= 2 {
+		blackRows = (2*rows + 1) / 3
+	}
+	black := func(k int) bool { return k >= 0 && k < keys && IsBlackKey(lo+k) }
+	colour := func(k int) color.RGBA {
+		base := pianoWhite
+		if black(k) {
+			base = pianoBlack
+		}
+		if k < 0 || k >= keys || pr.litAmt[k] <= 0 {
+			return base
+		}
+		return lerp(base, pr.lit[k], float64(pr.litAmt[k]))
+	}
+	for r := range rows {
+		row := pr.kb[r*cols : (r+1)*cols]
+		for k := range keys {
+			x := row[k*keyW : (k+1)*keyW]
+			c := colour(k)
+			for i := range x {
+				x[i] = kbCell{r: '█', fg: c}
+			}
+			switch {
+			case !black(k):
+				if k > 0 && !black(k-1) { // E|F, B|C
+					x[0] = kbCell{r: '▏', fg: pianoSeparator, bg: c}
+				}
+			case r < blackRows:
+				if keyW >= 2 {
+					x[0] = kbCell{r: '▐', fg: c, bg: colour(k - 1)}
+					x[keyW-1] = kbCell{r: '▌', fg: c, bg: colour(k + 1)}
+				}
+			default: // under the black key the white ones meet
+				left, right := colour(k-1), colour(k+1)
+				if keyW == 1 {
+					if left == right {
+						x[0] = kbCell{r: '│', fg: pianoSeparator, bg: left}
+					} else {
+						x[0] = kbCell{r: '▌', fg: left, bg: right}
+					}
+					break
+				}
+				for i := range x {
+					if i < keyW/2 {
+						x[i] = kbCell{r: '█', fg: left}
+					} else {
+						x[i] = kbCell{r: '█', fg: right}
+					}
+				}
+				x[keyW/2] = kbCell{r: '▏', fg: pianoSeparator, bg: right}
+			}
+		}
+	}
+	return pr.kb
 }
 
 // resize returns s with n zero values, reusing its memory.
@@ -474,4 +566,23 @@ func vivid(c color.RGBA, v float64) color.RGBA {
 	k := v * 245 / m
 	f := func(x uint8) uint8 { return uint8(min(255, float64(x)*k)) }
 	return color.RGBA{f(c.R), f(c.G), f(c.B), 255}
+}
+
+// lane draws an empty cell of a black key's lane, keyW columns: a faint
+// line down the middle, no background (the shader shows around it).
+func (w *ansiOut) lane(keyW int) {
+	w.noBg()
+	w.setFg(pianoLane)
+	for i := range keyW {
+		switch {
+		case keyW%2 == 1 && i == keyW/2:
+			w.rune('│')
+		case keyW%2 == 0 && i == keyW/2-1:
+			w.rune('▕')
+		case keyW%2 == 0 && i == keyW/2:
+			w.rune('▏')
+		default:
+			w.b = append(w.b, ' ')
+		}
+	}
 }

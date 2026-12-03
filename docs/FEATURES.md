@@ -305,3 +305,11 @@ Piano view, experimental (#86, on `feature/piano`):
       default and is still basic-pitch-ts's. A piano cover went from 3831 to
       4816 notes. The notes cache is `bp2`, so tracks are transcribed again;
       `min_velocity` 30 by default (was 35), hiding the quietest 3-6 %
+- [x] A keyboard like a piano's (#94): 2 to 4 rows with the view's height;
+      black keys over the top two thirds, one column wide in the middle of
+      their two (half blocks with the white keys' colour beside them); the
+      white keys meeting under them, a thin line between white keys; a
+      sounding key lit all over (a white key's parts beside and under the
+      black ones too) and dimming back over 200 ms after its note (a repeat
+      still blinks); a faint line, no background, up each black key's lane.
+      About 45 us a frame, from 34
