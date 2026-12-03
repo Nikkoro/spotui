@@ -227,10 +227,17 @@ repeated note shows even inside a cell), and a part that is empty is
 never given a background, so the WT shader shows through. Notes are
 sorted by key and start each frame, so each knows the next on its key:
 `pianoGap` eighths are left before it, and the key goes dark for
-`pianoBlink` at least before it sounds. The view's playhead is
-`pianoClock` (`internal/ui/piano.go`), stepped on every frame: the
-player's position snaps a few tens of ms at each event, which showed as
-jerks. The view is drawn at 60 fps while on
+`pianoBlink` at least before it sounds. The keyboard is laid out by
+`PianoRenderer.keyboard` as cells (`kbCell`: a character, its colour and
+background), in half columns: every note lane is two columns, and each
+white key takes its lane and its share of the black lanes beside it
+(`blackShare`), so every edge falls between two cells and a lit key
+never spills past its line; `TestPianoKeyboard` checks where the keys
+sit, how wide they are and what lights up; `keyboardRows` sets its
+height. Notes on black keys are drawn at `pianoBlackShade` brightness.
+The view's playhead is `pianoClock` (`internal/ui/piano.go`), stepped on
+every frame: the player's position snaps a few tens of ms at each event,
+which showed as jerks. The view is drawn at 60 fps while on
 screen (`pianoVisible`), the analysis staying at 30 as for the shader.
 Measure the renderer with
 
